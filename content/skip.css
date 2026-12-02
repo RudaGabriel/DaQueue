@@ -49,6 +49,7 @@
   pointer-events: none;
 }
 
+/* Cartão "Trecho pulado": canto inferior esquerdo do player (também em tela cheia). */
 .pq-skip-notice {
   position: absolute;
   left: 16px;
@@ -56,27 +57,139 @@
   z-index: 60;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 6px 6px 14px;
-  border-radius: 8px;
-  background: rgba(0, 0, 0, 0.72);
+  gap: 12px;
+  min-width: 240px;
+  max-width: min(380px, calc(100% - 32px));
+  padding: 10px 8px 12px 12px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: rgba(20, 20, 22, 0.88);
   color: #fff;
-  font: 400 13px/1 "Roboto", "Arial", sans-serif;
-  backdrop-filter: blur(4px);
+  font: 400 13px/1.3 "Roboto", "Arial", sans-serif;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(8px);
+  animation: pq-aviso-entrada 0.22s cubic-bezier(0.2, 0, 0, 1);
+}
+
+@keyframes pq-aviso-entrada {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+}
+
+/* Faixa na cor da categoria (ou degradê das categorias, quando vários trechos seguidos) */
+.pq-aviso-cor {
+  align-self: stretch;
+  width: 4px;
+  flex: none;
+  border-radius: 2px;
+}
+
+.pq-aviso-texto {
+  flex: 1;
+  min-width: 0;
+}
+
+.pq-aviso-titulo {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.65);
+}
+
+.pq-aviso-categoria {
+  margin-top: 1px;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pq-aviso-detalhe {
+  margin-top: 2px;
+  font-size: 12px;
+  color: #7fd17f;
+}
+
+.pq-aviso-acoes {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
 }
 
 .pq-skip-undo {
   border: 0;
-  border-radius: 4px;
-  padding: 6px 8px;
-  background: transparent;
-  color: #3ea6ff;
+  border-radius: 16px;
+  padding: 8px 12px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
   font: 500 13px/1 "Roboto", "Arial", sans-serif;
   cursor: pointer;
 }
 
 .pq-skip-undo:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.pq-aviso-fechar {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.7);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.pq-aviso-fechar:hover {
   background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+
+.pq-aviso-fechar .pq-svg {
+  width: 18px;
+  height: 18px;
+}
+
+.pq-skip-undo:focus-visible,
+.pq-aviso-fechar:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+/* Barra de tempo até o cartão fechar; pausa com o mouse sobre ele */
+.pq-aviso-progresso {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  width: 100%;
+  background: rgba(255, 255, 255, 0.55);
+  transform-origin: left center;
+  animation: pq-aviso-tempo var(--pq-aviso-ms, 5000ms) linear forwards;
+}
+
+.pq-skip-notice.pq-pausado .pq-aviso-progresso {
+  animation-play-state: paused;
+}
+
+@keyframes pq-aviso-tempo {
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pq-skip-notice {
+    animation: none;
+  }
 }
 
 /* o display:flex acima sobrescreveria o atributo hidden */

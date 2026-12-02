@@ -4,7 +4,7 @@ Projeto: **ProQueue**, extensão do Chrome (Manifest V3, sem etapa de build) com
 vídeos persistente e reordenável para o YouTube, opções da fila, pulo de patrocínios e
 outros trechos (dados do SponsorBlock) e botão para avançar ao destaque do vídeo.
 Derivado do DaQueue, de abhiramkunnath (autor original). Edição, análise e manutenção:
-Ruda Gabriel. O repositório no GitHub continua com o nome `DaQueue`.
+Ruda Gabriel. Repositório: `RudaGabriel/ProQueue` (antes chamado `DaQueue`).
 
 ## Ciclo de verificação
 

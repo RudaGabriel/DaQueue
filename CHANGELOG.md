@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.3.0
+
+### Adicionado
+- **Cartão "Trecho pulado"** sobre o player sempre que um trecho é pulado (automaticamente ou pelo botão **Pular**): mostra a categoria com a cor dela, o tempo economizado por aquele pulo e o total economizado no vídeo, com **Desfazer** e **Fechar**. Pulos seguidos viram um único cartão ("2 trechos pulados"). Uma barra indica quando ele vai fechar, e o mouse sobre o cartão pausa a contagem. Aparece também em tela cheia.
+- **Tempo economizado até agora** na aba **Pular** do popup, somando todos os pulos (pulos desfeitos são descontados; janelas anônimas não gravam nada).
+
+### Alterado
+- Banner e prévia social refeitos no estilo do banner original do projeto: grade sutil, brilho vermelho, nome em duas cores, recursos em destaque e o painel real em perspectiva.
+
 ## 2.2.1
 
 ### Alterado

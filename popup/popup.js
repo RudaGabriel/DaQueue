@@ -224,7 +224,9 @@
   skipUI.render(window.ProQueueSkip.resolve(settings));
   opcoesUI.render(settings);
 
+  chrome.storage.local.get('stats').then(({ stats }) => skipUI.renderEconomia(stats)).catch(() => {});
   chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && changes.stats) skipUI.renderEconomia(changes.stats.newValue);
     if (area === queueArea && changes.queue) {
       const q = changes.queue.newValue;
       view.setState({ queue: Array.isArray(q) ? q : [] });
@@ -311,7 +313,18 @@
     const credit = el('div', { class: 'pq-credit' }, [t('popup.creditoAntes'), link, t('popup.creditoDepois')]);
 
     const body = el('div', { class: 'pq-settings-body' }, [...rows.map((r) => r.row), jumpRow]);
-    const root = el('div', { class: 'pq-settings' }, [header, body, credit]);
+    // Tempo economizado até agora (storage.local 'stats', gravado pelo service worker).
+    const economia = el('div', { class: 'pq-economia', role: 'status' });
+    function renderEconomia(stats) {
+      const segundos = Number.isFinite(stats?.seconds) ? stats.seconds : 0;
+      const trechos = Number.isInteger(stats?.count) ? stats.count : 0;
+      economia.textContent = trechos > 0
+        ? t('popup.economiaTotal', { tempo: window.ProQueueI18n.duracao(segundos), n: trechos })
+        : t('popup.economiaNenhuma');
+    }
+    renderEconomia(null);
+
+    const root = el('div', { class: 'pq-settings' }, [header, economia, body, credit]);
 
     function render(next) {
       cfg = next;
@@ -323,7 +336,7 @@
       }
     }
     render(cfg);
-    return { el: root, render };
+    return { el: root, render, renderEconomia };
   }
 })().catch((err) => {
   // Nunca deixe o popup em branco: informe o que aconteceu.

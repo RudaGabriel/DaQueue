@@ -305,6 +305,27 @@ async function takeFromQueue(incognito, pick) {
   });
 }
 
+// Total de tempo economizado pelo pulo de trechos (todas as sessões). Pulos desfeitos chegam
+// com valores negativos. Janelas anônimas não gravam nada no disco.
+const MAX_SEGUNDOS_POR_REGISTRO = 6 * 3600;
+function addSkipStats(m, incognito) {
+  if (incognito) return Promise.resolve(null);
+  const segundos = Number(m.seconds);
+  const trechos = Number(m.count);
+  if (!Number.isFinite(segundos) || Math.abs(segundos) > MAX_SEGUNDOS_POR_REGISTRO) return Promise.resolve(null);
+  if (!Number.isInteger(trechos) || Math.abs(trechos) > 100) return Promise.resolve(null);
+  return serialize(async () => {
+    const { stats } = await chrome.storage.local.get('stats');
+    const atual = isObject(stats) ? stats : {};
+    const proximo = {
+      seconds: Math.max(0, (Number.isFinite(atual.seconds) ? atual.seconds : 0) + segundos),
+      count: Math.max(0, (Number.isInteger(atual.count) ? atual.count : 0) + trechos),
+    };
+    await chrome.storage.local.set({ stats: proximo });
+    return proximo;
+  });
+}
+
 function setSettings(patch) {
   return serialize(async () => {
     const { settings } = await chrome.storage.local.get('settings');
@@ -342,6 +363,7 @@ const handlers = {
   take: (m, inc) => takeFromQueue(inc, (q) => q.findIndex((v) => v.id === m.id)),
   shuffle: (_m, inc) => mutate(inc, (q) => (shuffleInPlace(q), q.length)),
   import: (m, inc) => importItems(inc, m.data),
+  skipStats: (m, inc) => addSkipStats(m, inc),
   setSettings: (m) => setSettings(m.patch),
   color: (m) => thumbColor(m.id),
   segments: (m) => getSegments(m.id),

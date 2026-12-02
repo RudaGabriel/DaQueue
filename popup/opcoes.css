@@ -39,3 +39,14 @@
   overflow: visible;
   text-overflow: clip;
 }
+
+/* Aba Pular: tempo economizado até agora */
+.pq-economia {
+  margin: 0 16px 4px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--pq-chip);
+  color: var(--pq-text-2);
+  font-size: 12px;
+  line-height: 16px;
+}

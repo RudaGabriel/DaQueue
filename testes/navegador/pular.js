@@ -164,7 +164,23 @@ async function esperar(fn, ms = 6000, passo = 100) {
     const pulou = await esperar(async () => (await estado()).seeks.some((s) => s >= 9.9 && s <= 10.3), 5000);
     const e2 = await estado();
     conferir('patrocínio pulado automaticamente para 10 s', pulou, `seeks=${e2.seeks} tempo=${e2.tempo.toFixed(2)}`);
-    conferir('aviso "Pulado: patrocínio" com Desfazer', e2.aviso?.includes(t('skip.pulado', { categoria: t('categoria.sponsor.rotulo').toLowerCase() })) && e2.aviso.includes(t('skip.desfazer')), e2.aviso);
+    const estatisticas = () => sw.evaluate(async () => (await chrome.storage.local.get('stats')).stats || { seconds: 0, count: 0 });
+    conferir(
+      'cartão "Trecho pulado" com a categoria, o tempo economizado e Desfazer',
+      e2.aviso?.includes(t('skip.cartaoTitulo')) &&
+        e2.aviso.includes(t('categoria.sponsor.rotulo')) &&
+        e2.aviso.includes(t('skip.economizados', { tempo: '' }).trim()) &&
+        e2.aviso.includes(t('skip.desfazer')),
+      e2.aviso
+    );
+    const cor = await yt.evaluate(() => getComputedStyle(document.querySelector('.pq-aviso-cor')).backgroundColor);
+    conferir('cartão usa a cor da categoria', cor === 'rgb(0, 212, 0)', cor);
+    const st1 = await esperar(async () => ((await estatisticas()).count === 1 ? estatisticas() : null), 3000);
+    conferir('tempo economizado é gravado (cerca de 5 s, 1 trecho)', st1 && st1.seconds > 4 && st1.seconds < 6.5, JSON.stringify(st1));
+    // Mouse sobre o cartão: a contagem para e ele não fecha sozinho.
+    await yt.hover('.pq-skip-notice .pq-aviso-texto');
+    await yt.waitForTimeout(7000);
+    conferir('com o mouse sobre o cartão, ele não fecha', !!(await estado()).aviso);
     conferir('um único seek por pulo (sem repetição)', e2.seeks.filter((s) => s >= 9.9 && s <= 10.3).length === 1, e2.seeks);
 
     // ===== 3. Desfazer: volta ao início e não pula de novo =====
@@ -176,6 +192,9 @@ async function esperar(fn, ms = 6000, passo = 100) {
     conferir('Desfazer volta para 5 s', e3.seeks.some((s) => s >= 4.9 && s <= 5.3), e3.seeks);
     conferir('depois do Desfazer o patrocínio toca (não pula de novo)', e3.tempo > 5.5 && e3.tempo < 9.5 && !e3.seeks.some((s) => s >= 9.9 && s <= 10.3), `tempo=${e3.tempo.toFixed(2)} seeks=${e3.seeks}`);
     conferir('aviso some após o Desfazer', !e3.aviso, e3.aviso);
+    const st2 = await esperar(async () => ((await estatisticas()).count === 0 ? estatisticas() : null), 3000);
+    conferir('Desfazer desconta o tempo economizado', st2 && st2.seconds === 0, JSON.stringify(st2));
+    await yt.mouse.move(5, 5);
 
     // ===== 4. modo botão (introdução 15–20 s) =====
     await irPara(14.5);
@@ -187,6 +206,11 @@ async function esperar(fn, ms = 6000, passo = 100) {
     await yt.click('.pq-skip-btn:not(.pq-jump-btn)');
     const clicou = await esperar(async () => (await estado()).seeks.some((s) => s >= 19.9 && s <= 20.3), 3000);
     conferir('clicar em Pular vai para 20 s', clicou, (await estado()).seeks);
+    const cartaoBotao = await esperar(async () => (await estado()).aviso, 2000);
+    conferir('o pulo pelo botão também mostra o cartão', cartaoBotao?.includes(t('categoria.intro.rotulo')), cartaoBotao);
+    await yt.click('.pq-aviso-fechar');
+    await yt.waitForTimeout(300);
+    conferir('o botão Fechar esconde o cartão', !(await estado()).aviso);
 
     // ===== 5. "Avançar" para o destaque (40 s) =====
     const comAvancar = await esperar(async () => (await estado()).avancar, 3000);
@@ -249,6 +273,13 @@ async function esperar(fn, ms = 6000, passo = 100) {
       intro: await pressionado(t('categoria.intro.rotulo')),
       filler: await pressionado(t('categoria.filler.rotulo')),
     };
+    const textoEconomia = await pop.textContent('.pq-economia');
+    const stAtual = await estatisticas();
+    conferir(
+      'aba Pular mostra o tempo economizado até agora',
+      stAtual.count > 0 ? textoEconomia?.includes(String(stAtual.count)) && /economizado/.test(textoEconomia) : textoEconomia === t('popup.economiaNenhuma'),
+      textoEconomia
+    );
     conferir('popup mostra os modos padrão (auto, botão, ignorar)', padroes.sponsor === 'auto' && padroes.intro === 'button' && padroes.filler === 'off', JSON.stringify(padroes));
 
     await pop.click(`${linha(t('categoria.sponsor.rotulo'))} button[data-mode="off"]`);

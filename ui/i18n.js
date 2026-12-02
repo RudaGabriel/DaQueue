@@ -6,7 +6,7 @@
 // Carregado pelo service worker (importScripts), pelos content scripts e pelo popup,
 // antes de qualquer outro script. Também roda no Node, para os testes.
 // Expõe ProQueueI18n = { IDIOMAS, DICIONARIOS, idiomaDoUsuario, idiomaValido,
-// preferenciasDoNavegador, criarTradutor, idioma, t }.
+// preferenciasDoNavegador, criarTradutor, idioma, t, formatarDuracao, duracao }.
 (function (escopo) {
   'use strict';
   if (escopo.ProQueueI18n) return;
@@ -50,8 +50,19 @@
 
       // Pular trechos na página (content/skip.js)
       'skip.pular': 'Pular {categoria}',
-      'skip.pulado': 'Pulado: {categoria}',
       'skip.desfazer': 'Desfazer',
+      // Cartão de trecho pulado e tempo economizado (content/skip.js, popup/popup.js)
+      'skip.cartaoTitulo': 'Trecho pulado',
+      'skip.cartaoVarios': '{n} trechos pulados',
+      'skip.economizados': '{tempo} economizados',
+      'skip.noVideo': '{tempo} neste vídeo',
+      'skip.fechar': 'Fechar',
+      'popup.economiaTotal': 'Tempo economizado até agora: {tempo} em {n} trecho(s)',
+      'popup.economiaNenhuma': 'Nenhum trecho pulado ainda',
+      'tempo.segundos': '{s} s',
+      'tempo.minutos': '{m} min {s} s',
+      'tempo.minutosExatos': '{m} min',
+      'tempo.horas': '{h} h {m} min',
       'skip.irDestaque': 'Ir para o destaque',
       'skip.avancar': 'Avançar',
       'skip.segmento': 'trecho',
@@ -185,8 +196,19 @@
 
       // Pular trechos na página (content/skip.js)
       'skip.pular': 'Skip {categoria}',
-      'skip.pulado': 'Skipped {categoria}',
       'skip.desfazer': 'Undo',
+      // Cartão de trecho pulado e tempo economizado (content/skip.js, popup/popup.js)
+      'skip.cartaoTitulo': 'Segment skipped',
+      'skip.cartaoVarios': '{n} segments skipped',
+      'skip.economizados': '{tempo} saved',
+      'skip.noVideo': '{tempo} in this video',
+      'skip.fechar': 'Close',
+      'popup.economiaTotal': 'Time saved so far: {tempo} across {n} segment(s)',
+      'popup.economiaNenhuma': 'No segments skipped yet',
+      'tempo.segundos': '{s}s',
+      'tempo.minutos': '{m}m {s}s',
+      'tempo.minutosExatos': '{m}m',
+      'tempo.horas': '{h}h {m}m',
       'skip.irDestaque': 'Jump to highlight',
       'skip.avancar': 'Jump ahead',
       'skip.segmento': 'segment',
@@ -329,6 +351,18 @@
     };
   }
 
+  // Duração legível ("45 s", "1 min 12 s", "2 h 5 min") no idioma do tradutor informado.
+  // Valores inválidos ou negativos contam como zero; arredonda para o segundo mais próximo.
+  function formatarDuracao(segundos, tradutor) {
+    const total = Math.max(0, Math.round(Number.isFinite(segundos) ? segundos : 0));
+    const h = Math.floor(total / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const s = total % 60;
+    if (h > 0) return tradutor('tempo.horas', { h, m });
+    if (m > 0) return s ? tradutor('tempo.minutos', { m, s }) : tradutor('tempo.minutosExatos', { m });
+    return tradutor('tempo.segundos', { s });
+  }
+
   const idioma = idiomaDoUsuario(preferenciasDoNavegador());
 
   escopo.ProQueueI18n = Object.freeze({
@@ -340,5 +374,7 @@
     criarTradutor,
     idioma,
     t: criarTradutor(idioma),
+    formatarDuracao,
+    duracao: (segundos) => formatarDuracao(segundos, criarTradutor(idioma)),
   });
 })(typeof window !== 'undefined' ? window : globalThis);
