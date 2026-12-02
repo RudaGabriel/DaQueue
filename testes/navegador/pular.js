@@ -1,4 +1,4 @@
-// DaQueue — testes/navegador/pular.js
+// ProQueue — testes/navegador/pular.js
 // Teste de ponta a ponta do pulo de trechos (SponsorBlock) e do botão "Avançar", com um
 // vídeo que toca de verdade: a página simulada gera um áudio WAV silencioso de 60 s e o
 // usa como fonte do <video> (duração finita, seek real). A resposta do SponsorBlock e os
@@ -12,7 +12,7 @@ const { chromium } = require('playwright');
 
 const EXT = path.resolve(process.env.DAQUEUE_EXT || path.join(__dirname, '..', '..'));
 require(path.join(EXT, 'ui', 'i18n.js'));
-const t = globalThis.DaQueueI18n.criarTradutor('pt-BR');
+const t = globalThis.ProQueueI18n.criarTradutor('pt-BR');
 
 const VIDEO_TRECHOS = 'PULARTESTE1'; // com segmentos do SponsorBlock
 const VIDEO_CALOR = 'CALORTESTE1'; // sem destaque; só dados de "mais repetidos"
@@ -124,16 +124,16 @@ async function esperar(fn, ms = 6000, passo = 100) {
     const estado = () =>
       yt.evaluate(() => {
         const v = document.querySelector('video');
-        const pular = document.querySelector('.daq-skip-btn:not(.daq-jump-btn)');
-        const avancar = document.querySelector('.daq-jump-btn');
-        const aviso = document.querySelector('.daq-skip-notice');
+        const pular = document.querySelector('.pq-skip-btn:not(.pq-jump-btn)');
+        const avancar = document.querySelector('.pq-jump-btn');
+        const aviso = document.querySelector('.pq-skip-notice');
         return {
           tempo: v ? v.currentTime : -1,
           tocando: v ? !v.paused : false,
           pular: pular && !pular.hidden ? pular.textContent.trim() : null,
           avancar: avancar && !avancar.hidden ? avancar.textContent.trim() : null,
           aviso: aviso && !aviso.hidden ? aviso.textContent.trim() : null,
-          marcas: document.querySelectorAll('.daq-seg-markers .daq-seg').length,
+          marcas: document.querySelectorAll('.pq-seg-markers .pq-seg').length,
           seeks: window.__seeks.slice(),
         };
       });
@@ -169,7 +169,7 @@ async function esperar(fn, ms = 6000, passo = 100) {
 
     // ===== 3. Desfazer: volta ao início e não pula de novo =====
     await limparSeeks();
-    await yt.click('.daq-skip-undo');
+    await yt.click('.pq-skip-undo');
     await esperar(async () => (await estado()).seeks.some((s) => s >= 4.9 && s <= 5.3), 3000);
     await yt.waitForTimeout(2000);
     const e3 = await estado();
@@ -184,7 +184,7 @@ async function esperar(fn, ms = 6000, passo = 100) {
     const e4 = await estado();
     conferir('botão "Pular introdução" aparece', comBotao === t('skip.pular', { categoria: t('categoria.intro.rotulo').toLowerCase() }), comBotao);
     conferir('introdução não é pulada sozinha', e4.tempo >= 15 && e4.tempo < 20 && !e4.seeks.some((s) => s >= 19.9), `tempo=${e4.tempo.toFixed(2)}`);
-    await yt.click('.daq-skip-btn:not(.daq-jump-btn)');
+    await yt.click('.pq-skip-btn:not(.pq-jump-btn)');
     const clicou = await esperar(async () => (await estado()).seeks.some((s) => s >= 19.9 && s <= 20.3), 3000);
     conferir('clicar em Pular vai para 20 s', clicou, (await estado()).seeks);
 
@@ -192,7 +192,7 @@ async function esperar(fn, ms = 6000, passo = 100) {
     const comAvancar = await esperar(async () => (await estado()).avancar, 3000);
     conferir('botão "Ir para o destaque" aparece', comAvancar === t('skip.irDestaque'), comAvancar);
     await limparSeeks();
-    await yt.click('.daq-jump-btn');
+    await yt.click('.pq-jump-btn');
     const foiDestaque = await esperar(async () => (await estado()).seeks.some((s) => s >= 39.9 && s <= 40.3), 3000);
     conferir('"Ir para o destaque" vai para 40 s', foiDestaque, (await estado()).seeks);
     await yt.waitForTimeout(500);
@@ -234,13 +234,13 @@ async function esperar(fn, ms = 6000, passo = 100) {
     const pop = await ctx.newPage();
     pop.on('pageerror', (e) => errosJs.push(`popup: ${e.message}`));
     await pop.goto(`chrome-extension://${idExtensao}/popup/popup.html`);
-    await pop.click('.daq-tab[data-tab="skip"]');
+    await pop.click('.pq-tab[data-tab="skip"]');
     await pop.waitForTimeout(400);
     const lerSkip = () => pop.evaluate(async () => (await chrome.storage.local.get('settings')).settings?.skip);
-    const linha = (rotulo) => `.daq-cat:has(.daq-cat-label:text-is("${rotulo}"))`;
+    const linha = (rotulo) => `.pq-cat:has(.pq-cat-label:text-is("${rotulo}"))`;
     const pressionado = (rotulo) =>
       pop.evaluate((r) => {
-        const l = [...document.querySelectorAll('.daq-cat')].find((x) => x.querySelector('.daq-cat-label')?.textContent === r);
+        const l = [...document.querySelectorAll('.pq-cat')].find((x) => x.querySelector('.pq-cat-label')?.textContent === r);
         return l?.querySelector('[aria-pressed="true"]')?.dataset.mode || null;
       }, rotulo);
 
@@ -271,10 +271,10 @@ async function esperar(fn, ms = 6000, passo = 100) {
     conferir('mudar Introdução para Auto passa a pular sozinho', introAuto, (await estado()).seeks);
 
     // Chave geral desligada: nada de marcas nem pulos; a lista fica esmaecida.
-    await pop.click('.daq-settings > .daq-header .daq-toggle');
+    await pop.click('.pq-settings > .pq-header .pq-toggle');
     await pop.waitForTimeout(300);
     conferir('desligar a chave geral grava enabled=false', (await lerSkip())?.enabled === false, JSON.stringify(await lerSkip()));
-    conferir('lista de categorias esmaecida', await pop.evaluate(() => document.querySelector('.daq-settings-body').classList.contains('daq-disabled')));
+    conferir('lista de categorias esmaecida', await pop.evaluate(() => document.querySelector('.pq-settings-body').classList.contains('pq-disabled')));
     const semMarcas = await esperar(async () => (await estado()).marcas === 1, 3000); // só o destaque (Avançar continua ligado)
     conferir('com a chave geral desligada, só fica a marca do destaque (o Avançar é independente)', semMarcas, `marcas=${(await estado()).marcas}`);
     await irPara(14.5);
@@ -288,14 +288,14 @@ async function esperar(fn, ms = 6000, passo = 100) {
     await pop.reload();
     await pop.waitForTimeout(500);
     const persistiu = await pop.evaluate(() => ({
-      geral: document.querySelector('.daq-settings > .daq-header input').checked,
-      aba: document.querySelector('.daq-tab[aria-selected="true"]')?.dataset.tab,
+      geral: document.querySelector('.pq-settings > .pq-header input').checked,
+      aba: document.querySelector('.pq-tab[aria-selected="true"]')?.dataset.tab,
     }));
     conferir('ao reabrir, o popup volta na aba Pular e mantém a chave desligada', persistiu.aba === 'skip' && persistiu.geral === false, JSON.stringify(persistiu));
 
     // "Avançar" desligado.
-    await pop.click('.daq-settings > .daq-header .daq-toggle'); // religa o geral
-    const toggleAvancar = `${linha(t('popup.avancarRotulo'))} .daq-toggle`;
+    await pop.click('.pq-settings > .pq-header .pq-toggle'); // religa o geral
+    const toggleAvancar = `${linha(t('popup.avancarRotulo'))} .pq-toggle`;
     await pop.click(toggleAvancar);
     await pop.waitForTimeout(300);
     conferir('desligar "Avançar" grava jumpAhead=false', (await lerSkip())?.jumpAhead === false, JSON.stringify(await lerSkip()));
@@ -318,7 +318,7 @@ async function esperar(fn, ms = 6000, passo = 100) {
     await limparSeeks();
     await yt.waitForTimeout(1500);
     const e11 = await estado();
-    conferir('com a extensão SponsorBlock, o DaQueue não pula', e11.tempo > 5.3 && e11.seeks.length === 0, `tempo=${e11.tempo.toFixed(2)} seeks=${e11.seeks}`);
+    conferir('com a extensão SponsorBlock, o ProQueue não pula', e11.tempo > 5.3 && e11.seeks.length === 0, `tempo=${e11.tempo.toFixed(2)} seeks=${e11.seeks}`);
     conferir('com a extensão SponsorBlock, as marcas somem', e11.marcas === 0, `marcas=${e11.marcas}`);
     conferir('com a extensão SponsorBlock, "Avançar" continua', e11.avancar === t('skip.irDestaque'), e11.avancar);
 
@@ -328,7 +328,7 @@ async function esperar(fn, ms = 6000, passo = 100) {
     const comCalor = await esperar(async () => (await estado()).avancar, 6000);
     conferir('"Avançar" aparece pelos mais repetidos', comCalor === t('skip.avancar'), comCalor);
     await limparSeeks();
-    if (comCalor) await yt.click('.daq-jump-btn');
+    if (comCalor) await yt.click('.pq-jump-btn');
     const foiPico = await esperar(async () => (await estado()).seeks.some((s) => s >= 29.9 && s <= 30.3), 3000);
     conferir('"Avançar" vai ao pico (30 s)', foiPico, (await estado()).seeks);
 

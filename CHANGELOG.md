@@ -1,5 +1,27 @@
 # Changelog
 
+## 2.2.0
+
+### Adicionado
+- **Novo nome e ícone: ProQueue.** O ícone é um desenho próprio (uma pilha de cartões de vídeo, com o play e as linhas da lista no cartão da frente), sem elementos de marcas de terceiros. As imagens de marca e as capturas de tela foram refeitas.
+- **Aba Opções no popup**, com configurações da fila:
+  - **Contagem antes de avançar** (3 ou 5 segundos): no fim do vídeo, uma caixa sobre o player mostra o próximo da fila, com **Tocar agora** e **Cancelar**. Também tenta cancelar a reprodução automática do próprio YouTube durante a contagem.
+  - **Repetir a fila:** o vídeo tocado volta para o fim da fila.
+  - **Novos vídeos entram no fim ou no início** da fila ("Tocar a seguir" continua colocando no início).
+  - **Assumir o "próximo" do YouTube** (botão ⏭, Shift+N e teclas de mídia) pode ser desligado.
+  - **Botões nas miniaturas** podem ser escondidos.
+  - **Embaralhar**, **Exportar** e **Importar** a fila (arquivo JSON; a importação ignora vídeos inválidos e repetidos).
+- **"A seguir" retrátil:** um clique no cabeçalho minimiza ou restaura a lista; minimizada, mostra o próximo vídeo. O estado fica salvo.
+- **Versões publicadas automaticamente** no GitHub, com um pacote `ProQueue-vX.Y.Z.zip` que contém somente os arquivos necessários para a instalação.
+
+### Alterado
+- Os botões **Adicionar à fila**, **Tocar próximo** e **Limpar** ficam sempre numa linha só: espaçamentos menores e, em larguras estreitas, só os ícones (com o nome ao passar o mouse).
+- Ícone também no tamanho de 32 px, para telas de alta densidade.
+- Limite de segurança de 1000 vídeos na fila.
+
+### Corrigido
+- Configurações gravadas com valores inválidos (ou de versões antigas) voltam ao padrão em vez de causar comportamentos inesperados.
+
 ## 2.1.1
 
 ### Corrigido

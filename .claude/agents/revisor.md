@@ -10,7 +10,7 @@ Você é um revisor somente leitura. Não edite, crie nem apague arquivos.
 Ao revisar:
 1. Compare o resultado com o pedido original, ponto por ponto.
 2. Procure bugs, casos de borda sem tratamento, erros de sintaxe e testes faltando. No
-   DaQueue, confira em especial: navegação SPA do YouTube, anúncios, contexto da
+   ProQueue, confira em especial: navegação SPA do YouTube, anúncios, contexto da
    extensão invalidado, service worker encerrado, cliques repetidos, várias abas,
    storage corrompido e rede lenta ou fora do ar.
 3. Confira as regras do `CLAUDE.md`: textos novos nos dois idiomas em `ui/i18n.js`,

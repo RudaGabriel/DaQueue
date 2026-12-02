@@ -1,10 +1,10 @@
 // Interface compartilhada da fila — usada pelo painel na própria página do YouTube (content script) e pelo
 // popup da barra de ferramentas, para que ambos tenham aparência e comportamento idênticos.
-// Expõe window.DaQueueUI = { el, icon, toast, createQueueView }.
+// Expõe window.ProQueueUI = { el, icon, toast, createQueueView }.
 // Não usa innerHTML em nenhum ponto: o YouTube aplica Trusted Types.
 (() => {
   'use strict';
-  if (window.DaQueueUI) return;
+  if (window.ProQueueUI) return;
 
   // ---------- auxiliares do DOM ----------
 
@@ -42,7 +42,7 @@
     const svg = document.createElementNS(ns, 'svg');
     svg.setAttribute('viewBox', '0 0 24 24');
     svg.setAttribute('aria-hidden', 'true');
-    svg.setAttribute('class', 'daq-svg');
+    svg.setAttribute('class', 'pq-svg');
     const path = document.createElementNS(ns, 'path');
     path.setAttribute('d', ICON_PATHS[name]);
     svg.append(path);
@@ -58,13 +58,13 @@
     return fs && !(fs instanceof HTMLMediaElement) ? fs : document.body || document.documentElement;
   }
   function toast(text) {
-    if (!toastEl) toastEl = el('div', { class: 'daq-toast', role: 'status' });
+    if (!toastEl) toastEl = el('div', { class: 'pq-toast', role: 'status' });
     const host = toastHost();
     if (toastEl.parentNode !== host) host.append(toastEl);
     toastEl.textContent = String(text ?? '');
-    toastEl.classList.add('daq-show');
+    toastEl.classList.add('pq-show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toastEl.classList.remove('daq-show'), 2500);
+    toastTimer = setTimeout(() => toastEl.classList.remove('pq-show'), 2500);
   }
 
   // ---------- visualização da fila ----------
@@ -79,8 +79,11 @@
   //
   // retorna { el, setState({ queue, settings }), setNowPlaying(now | null), setPaused(bool) }
 
+  // Contador para ids únicos (aria-controls), caso uma página tenha mais de uma vista.
+  let viewSeq = 0;
+
   function createQueueView(opts) {
-    const { t } = window.DaQueueI18n;
+    const { t } = window.ProQueueI18n;
     const { mode = 'panel', send, onPlayItem, onPlayNext, onAddCurrent, onTogglePlay, emptyExtra } = opts;
     const isPanel = mode === 'panel';
 
@@ -93,36 +96,50 @@
 
     // ---- construção ----
 
-    const subEl = el('div', { class: 'daq-sub' });
-    const heading = el('div', { class: 'daq-heading' }, [el('div', { class: 'daq-title', text: 'DaQueue' }), subEl]);
-    const collapseBtn = isPanel ? el('button', { class: 'daq-icon-btn daq-collapse', type: 'button' }, icon('chevron')) : null;
+    const subEl = el('div', { class: 'pq-sub' });
+    const heading = el('div', { class: 'pq-heading' }, [el('div', { class: 'pq-title', text: 'ProQueue' }), subEl]);
+    const collapseBtn = isPanel ? el('button', { class: 'pq-icon-btn pq-collapse', type: 'button' }, icon('chevron')) : null;
 
     const autoInput = el('input', { type: 'checkbox' });
     const toggle = el(
       'label',
-      { class: 'daq-toggle', title: t('fila.avancoAutomaticoDica') },
-      [el('span', { text: t('fila.avancoAutomatico') }), autoInput, el('span', { class: 'daq-switch' })]
+      { class: 'pq-toggle', title: t('fila.avancoAutomaticoDica') },
+      [el('span', { text: t('fila.avancoAutomatico') }), autoInput, el('span', { class: 'pq-switch' })]
     );
-    const header = el('div', { class: 'daq-header' }, [collapseBtn, heading, toggle]);
+    const header = el('div', { class: 'pq-header' }, [collapseBtn, heading, toggle]);
 
+    // O rótulo fica sempre no DOM: em larguras pequenas o CSS o oculta visualmente (só ícone) e o
+    // title mostra o texto ao passar o mouse.
     const pill = (iconName, label, extraClass = '') =>
-      el('button', { class: `daq-pill ${extraClass}`, type: 'button' }, [icon(iconName), el('span', { text: label })]);
+      el('button', { class: `pq-pill ${extraClass}`, type: 'button', title: label }, [
+        icon(iconName),
+        el('span', { class: 'pq-pill-label', text: label }),
+      ]);
     const addBtn = onAddCurrent ? pill('add', t('fila.adicionarEste')) : null;
     const nextBtn = pill('next', t('fila.tocarSeguinte'));
-    const clearBtn = pill('delete', t('fila.limpar'), 'daq-clear');
-    const actions = el('div', { class: 'daq-actions' }, [addBtn, nextBtn, clearBtn]);
+    const clearBtn = pill('delete', t('fila.limpar'), 'pq-clear');
+    const actions = el('div', { class: 'pq-actions' }, [addBtn, nextBtn, clearBtn]);
 
-    const nowEl = el('div', { class: 'daq-now' });
-    const upNextEl = el('div', { class: 'daq-section', text: t('fila.aSeguir') });
-    const listEl = el('ol', { class: 'daq-list' });
-    const emptyEl = el('div', { class: 'daq-empty' }, [
+    const nowEl = el('div', { class: 'pq-now' });
+    const listId = `pq-list-${++viewSeq}`;
+    const upNextCountEl = el('span', { class: 'pq-upnext-count' });
+    const upNextEl = el('button', { class: 'pq-upnext-head', type: 'button', 'aria-expanded': 'true', 'aria-controls': listId }, [
+      icon('chevron'),
+      el('span', { class: 'pq-upnext-label', text: t('fila.aSeguir') }),
+      upNextCountEl,
+    ]);
+    const peekEl = el('div', { class: 'pq-peek' });
+    const listEl = el('ol', { class: 'pq-list', id: listId });
+    // Contêiner que anima a abertura e o fechamento da lista (grid-template-rows 1fr -> 0fr).
+    const foldEl = el('div', { class: 'pq-fold' }, listEl);
+    const emptyEl = el('div', { class: 'pq-empty' }, [
       el('div', { text: t('fila.vazioMensagem') }),
       emptyExtra,
     ]);
 
-    const root = el('div', { id: 'daqueue-panel', class: `daq-${mode}` }, [
+    const root = el('div', { id: 'proqueue-panel', class: `pq-${mode}` }, [
       header,
-      el('div', { class: 'daq-body' }, [actions, nowEl, upNextEl, listEl, emptyEl]),
+      el('div', { class: 'pq-body' }, [actions, nowEl, upNextEl, peekEl, foldEl, emptyEl]),
     ]);
 
     let playPauseBtn = null;
@@ -141,6 +158,11 @@
       collapseBtn.addEventListener('click', toggleCollapse);
       heading.addEventListener('click', toggleCollapse);
     }
+    upNextEl.addEventListener('click', () => {
+      // Um arrasto em andamento é cancelado antes de a lista ser minimizada.
+      if (drag) endDrag(true);
+      updateSettings({ upNextCollapsed: !settings.upNextCollapsed });
+    });
     autoInput.addEventListener('change', () => updateSettings({ autoAdvance: autoInput.checked }));
     addBtn?.addEventListener('click', () => onAddCurrent());
     nextBtn.addEventListener('click', () => onPlayNext());
@@ -148,19 +170,19 @@
 
     function onClear() {
       if (!queue.length) return;
-      const label = clearBtn.querySelector('span');
-      if (clearBtn.classList.contains('daq-confirm')) {
+      const label = clearBtn.querySelector('.pq-pill-label');
+      if (clearBtn.classList.contains('pq-confirm')) {
         clearTimeout(clearTimer);
-        clearBtn.classList.remove('daq-confirm');
-        label.textContent = t('fila.limpar');
+        clearBtn.classList.remove('pq-confirm');
+        label.textContent = clearBtn.title = t('fila.limpar');
         send({ type: 'clear' });
         return;
       }
-      clearBtn.classList.add('daq-confirm');
-      label.textContent = t('fila.limparTudo');
+      clearBtn.classList.add('pq-confirm');
+      label.textContent = clearBtn.title = t('fila.limparTudo');
       clearTimer = setTimeout(() => {
-        clearBtn.classList.remove('daq-confirm');
-        label.textContent = t('fila.limpar');
+        clearBtn.classList.remove('pq-confirm');
+        label.textContent = clearBtn.title = t('fila.limpar');
       }, 3000);
     }
 
@@ -181,9 +203,9 @@
       }
       tintCache.get(id).then((c) => {
         if (!c || c.error || !Number.isFinite(c.h) || !Number.isFinite(c.s)) return;
-        node.style.setProperty('--daq-h', String(c.h));
-        node.style.setProperty('--daq-s', String(c.s));
-        node.classList.add('daq-tinted');
+        node.style.setProperty('--pq-h', String(c.h));
+        node.style.setProperty('--pq-s', String(c.s));
+        node.classList.add('pq-tinted');
       });
     }
 
@@ -192,14 +214,14 @@
     const itemNodes = new Map(); // id do vídeo -> <li>
 
     function createItem(video) {
-      const li = el('li', { class: 'daq-item', title: video.title }, [
-        el('span', { class: 'daq-grip' }, [el('span', { class: 'daq-index' }), icon('drag')]),
-        el('img', { class: 'daq-thumb', src: video.thumb, alt: '', loading: 'lazy', draggable: 'false' }),
-        el('div', { class: 'daq-meta' }, [
-          el('div', { class: 'daq-item-title', text: video.title }),
-          el('div', { class: 'daq-item-channel', text: video.channel }),
+      const li = el('li', { class: 'pq-item', title: video.title }, [
+        el('span', { class: 'pq-grip' }, [el('span', { class: 'pq-index' }), icon('drag')]),
+        el('img', { class: 'pq-thumb', src: video.thumb, alt: '', loading: 'lazy', draggable: 'false' }),
+        el('div', { class: 'pq-meta' }, [
+          el('div', { class: 'pq-item-title', text: video.title }),
+          el('div', { class: 'pq-item-channel', text: video.channel }),
         ]),
-        el('button', { class: 'daq-icon-btn daq-remove', type: 'button', title: t('fila.remover'), 'aria-label': t('fila.remover') }, icon('close')),
+        el('button', { class: 'pq-icon-btn pq-remove', type: 'button', title: t('fila.remover'), 'aria-label': t('fila.remover') }, icon('close')),
       ]);
       li.dataset.id = video.id;
       applyTint(li, video.id);
@@ -211,7 +233,7 @@
         let li = itemNodes.get(video.id);
         if (!li) itemNodes.set(video.id, (li = createItem(video)));
         li.dataset.index = i;
-        li.querySelector('.daq-index').textContent = String(i + 1);
+        li.querySelector('.pq-index').textContent = String(i + 1);
         return li;
       });
       const live = new Set(queue.map((v) => v.id));
@@ -236,10 +258,10 @@
 
     function onPointerDown(e) {
       if (e.button !== 0 || drag) return;
-      const li = e.target.closest('.daq-item');
-      if (!li || e.target.closest('.daq-remove')) return;
+      const li = e.target.closest('.pq-item');
+      if (!li || e.target.closest('.pq-remove')) return;
       // O mouse pode agarrar em qualquer ponto do cartão; toque/caneta somente pela alça, para que a lista ainda possa rolar.
-      if (e.pointerType !== 'mouse' && !e.target.closest('.daq-grip')) return;
+      if (e.pointerType !== 'mouse' && !e.target.closest('.pq-grip')) return;
       if (e.pointerType === 'mouse') e.preventDefault(); // sem seleção de texto durante o arrasto
       drag = {
         li,
@@ -279,8 +301,8 @@
         heights: items.map((n) => n.offsetHeight),
       });
       drag.to = drag.from;
-      root.classList.add('daq-sorting');
-      drag.li.classList.add('daq-lifted');
+      root.classList.add('pq-sorting');
+      drag.li.classList.add('pq-lifted');
       drag.raf = requestAnimationFrame(autoScroll);
     }
 
@@ -324,7 +346,7 @@
         if (i === from) pos = to;
         else if (from < to && i > from && i <= to) pos = i - 1;
         else if (to < from && i >= to && i < from) pos = i + 1;
-        item.querySelector('.daq-index').textContent = String(pos + 1);
+        item.querySelector('.pq-index').textContent = String(pos + 1);
       });
     }
 
@@ -379,15 +401,15 @@
         to > from ? tops[to] + heights[to] - heights[from] - tops[from]
         : to < from ? tops[to] - tops[from]
         : 0;
-      d.li.classList.add('daq-settling');
+      d.li.classList.add('pq-settling');
       d.li.style.transform = `translateY(${finalOffset}px)`;
 
       setTimeout(() => {
         // Encaixe: remove os transforms sem animação e reordena o DOM para corresponder.
-        listEl.classList.add('daq-no-anim');
+        listEl.classList.add('pq-no-anim');
         for (const item of d.items) item.style.transform = '';
-        d.li.classList.remove('daq-lifted', 'daq-settling');
-        root.classList.remove('daq-sorting');
+        d.li.classList.remove('pq-lifted', 'pq-settling');
+        root.classList.remove('pq-sorting');
         drag = null;
         // Ignora se a fila mudou durante o arrasto (os índices estariam obsoletos).
         // O id vai junto para que o service worker possa verificar se move o item correto.
@@ -399,15 +421,15 @@
         }
         render();
         void listEl.offsetHeight; // aplica os estilos pendentes antes de reativar as transições
-        listEl.classList.remove('daq-no-anim');
+        listEl.classList.remove('pq-no-anim');
       }, SETTLE_MS);
     }
 
     listEl.addEventListener('click', (e) => {
       if (suppressClick) return;
-      const li = e.target.closest('.daq-item');
+      const li = e.target.closest('.pq-item');
       if (!li) return;
-      if (e.target.closest('.daq-remove')) send({ type: 'remove', id: li.dataset.id });
+      if (e.target.closest('.pq-remove')) send({ type: 'remove', id: li.dataset.id });
       else onPlayItem(li.dataset.id);
     });
     listEl.addEventListener('pointerdown', onPointerDown);
@@ -442,32 +464,32 @@
         nowEl.replaceChildren();
         return;
       }
-      const bars = el('span', { class: 'daq-eq', 'aria-hidden': 'true' }, [el('span'), el('span'), el('span')]);
+      const bars = el('span', { class: 'pq-eq', 'aria-hidden': 'true' }, [el('span'), el('span'), el('span')]);
       let controls = null;
       if (onTogglePlay) {
-        playPauseBtn = el('button', { class: 'daq-icon-btn daq-ctrl', type: 'button' });
-        ctrlNextBtn = el('button', { class: 'daq-icon-btn daq-ctrl', type: 'button', title: t('fila.tocarSeguinteFila'), 'aria-label': t('fila.tocarSeguinteFila') }, icon('next'));
+        playPauseBtn = el('button', { class: 'pq-icon-btn pq-ctrl', type: 'button' });
+        ctrlNextBtn = el('button', { class: 'pq-icon-btn pq-ctrl', type: 'button', title: t('fila.tocarSeguinteFila'), 'aria-label': t('fila.tocarSeguinteFila') }, icon('next'));
         playPauseBtn.addEventListener('click', () => onTogglePlay());
         ctrlNextBtn.addEventListener('click', () => onPlayNext());
-        controls = el('div', { class: 'daq-ctrls' }, [playPauseBtn, ctrlNextBtn]);
+        controls = el('div', { class: 'pq-ctrls' }, [playPauseBtn, ctrlNextBtn]);
       }
-      const row = el('div', { class: 'daq-item daq-now-item', title: now.title }, [
-        el('span', { class: 'daq-grip' }, bars),
-        el('img', { class: 'daq-thumb', src: `https://i.ytimg.com/vi/${now.id}/mqdefault.jpg`, alt: '', draggable: 'false' }),
-        el('div', { class: 'daq-meta' }, [
-          el('div', { class: 'daq-item-title', text: now.title }),
-          el('div', { class: 'daq-item-channel', text: now.channel }),
+      const row = el('div', { class: 'pq-item pq-now-item', title: now.title }, [
+        el('span', { class: 'pq-grip' }, bars),
+        el('img', { class: 'pq-thumb', src: `https://i.ytimg.com/vi/${now.id}/mqdefault.jpg`, alt: '', draggable: 'false' }),
+        el('div', { class: 'pq-meta' }, [
+          el('div', { class: 'pq-item-title', text: now.title }),
+          el('div', { class: 'pq-item-channel', text: now.channel }),
         ]),
         controls,
       ]);
       applyTint(row, now.id);
-      nowEl.replaceChildren(el('div', { class: 'daq-section', text: t('fila.tocandoAgora') }), row);
+      nowEl.replaceChildren(el('div', { class: 'pq-section', text: t('fila.tocandoAgora') }), row);
       renderPaused();
       renderControls();
     }
 
     function renderPaused() {
-      root.classList.toggle('daq-paused', paused);
+      root.classList.toggle('pq-paused', paused);
       if (playPauseBtn) {
         const label = paused ? t('fila.reproduzir') : t('fila.pausar');
         playPauseBtn.replaceChildren(icon(paused ? 'play' : 'pause'));
@@ -482,6 +504,24 @@
 
     // ---- renderização ----
 
+    // Cabeçalho "A seguir" retrátil: estado, textos, linha "Próximo" e acessibilidade.
+    function renderUpNext() {
+      const n = queue.length;
+      const collapsed = !!settings.upNextCollapsed && n > 0;
+      const action = collapsed ? t('fila.restaurarSeguir') : t('fila.minimizarSeguir');
+      upNextEl.hidden = !n;
+      foldEl.hidden = !n;
+      upNextEl.setAttribute('aria-expanded', String(!collapsed));
+      upNextEl.title = action;
+      upNextCountEl.textContent = n ? t('fila.aSeguirContagem', { n }) : '';
+      root.classList.toggle('pq-upnext-collapsed', collapsed);
+      // inert impede o foco e a leitura dos itens enquanto a lista está recolhida.
+      foldEl.inert = collapsed;
+      peekEl.hidden = !collapsed;
+      peekEl.textContent = collapsed ? t('fila.proximoTitulo', { titulo: queue[0]?.title ?? '' }) : '';
+      peekEl.title = collapsed ? peekEl.textContent : '';
+    }
+
     function render() {
       // Atualizações do storage durante o arrasto deslocariam os nós; aplique-as depois da soltura.
       if (drag) {
@@ -491,7 +531,7 @@
       renderPending = false;
       const n = queue.length;
       const collapsed = isPanel && !!settings.collapsed;
-      root.classList.toggle('daq-collapsed', collapsed);
+      root.classList.toggle('pq-collapsed', collapsed);
       if (collapseBtn) {
         collapseBtn.setAttribute('aria-expanded', String(!collapsed));
         collapseBtn.title = collapsed ? t('fila.expandir') : t('fila.recolher');
@@ -507,7 +547,7 @@
       clearBtn.disabled = !n;
       emptyEl.hidden = n > 0;
       listEl.hidden = !n;
-      upNextEl.hidden = !n;
+      renderUpNext();
       renderList();
       renderControls();
     }
@@ -536,5 +576,5 @@
     };
   }
 
-  window.DaQueueUI = { el, icon, toast, createQueueView };
+  window.ProQueueUI = { el, icon, toast, createQueueView };
 })();

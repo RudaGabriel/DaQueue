@@ -1,0 +1,82 @@
+# Publica uma versão no GitHub com o ZIP de instalação da extensão.
+# Dispara quando o manifest.json ou o CHANGELOG.md mudam na main. Se a versão já
+# tiver sido publicada, não faz nada.
+name: Publicar versão
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - manifest.json
+      - CHANGELOG.md
+      - .github/workflows/release.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Uma publicação por vez; as demais esperam, sem cancelar a que está em andamento.
+concurrency:
+  group: releases
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    name: Verificar e publicar
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v4
+
+      - name: Preparar o Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Executar o lint
+        run: npm run lint
+
+      - name: Executar os testes
+        run: npm test
+
+      - name: Ler a versão do manifest
+        id: versao
+        run: |
+          VERSAO="$(node -p "require('./manifest.json').version")"
+          echo "versao=${VERSAO}" >> "$GITHUB_OUTPUT"
+          echo "Versão encontrada: ${VERSAO}"
+
+      - name: Verificar se a versão já foi publicada
+        id: existente
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "v${{ steps.versao.outputs.versao }}" >/dev/null 2>&1; then
+            echo "A versão v${{ steps.versao.outputs.versao }} já foi publicada. Nada a fazer."
+            echo "existe=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "existe=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Gerar as notas da versão
+        if: steps.existente.outputs.existe == 'false'
+        run: node ferramentas/notas-da-versao.js "${{ steps.versao.outputs.versao }}" > "$RUNNER_TEMP/notas.md"
+
+      - name: Gerar o pacote de instalação
+        if: steps.existente.outputs.existe == 'false'
+        run: npm run pacote
+
+      - name: Criar a release no GitHub
+        if: steps.existente.outputs.existe == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSAO="${{ steps.versao.outputs.versao }}"
+          gh release create "v${VERSAO}" "dist/ProQueue-v${VERSAO}.zip" \
+            --title "ProQueue ${VERSAO}" \
+            --notes-file "$RUNNER_TEMP/notas.md" \
+            --target ${{ github.sha }}

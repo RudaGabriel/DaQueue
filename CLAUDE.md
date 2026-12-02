@@ -1,9 +1,10 @@
 # Regras do projeto (para o assistente de código)
 
-Projeto: **DaQueue**, extensão do Chrome (Manifest V3, sem etapa de build) com fila de
-vídeos persistente e reordenável para o YouTube, pulo de patrocínios e outros trechos
-(dados do SponsorBlock) e botão para avançar ao destaque do vídeo. Autor original:
-abhiramkunnath. Edição, análise e manutenção: Ruda Gabriel.
+Projeto: **ProQueue**, extensão do Chrome (Manifest V3, sem etapa de build) com fila de
+vídeos persistente e reordenável para o YouTube, opções da fila, pulo de patrocínios e
+outros trechos (dados do SponsorBlock) e botão para avançar ao destaque do vídeo.
+Derivado do DaQueue, de abhiramkunnath (autor original). Edição, análise e manutenção:
+Ruda Gabriel. O repositório no GitHub continua com o nome `DaQueue`.
 
 ## Ciclo de verificação
 
@@ -17,8 +18,9 @@ Antes de entregar qualquer tarefa:
    - `npm run test:navegador`: carrega a extensão no Chromium com páginas do YouTube
      simuladas, em inglês e em português (`testes/navegador/e2e.js`), e testa o pulo de
      trechos e a aba Pular do popup com um vídeo que toca de verdade
-     (`testes/navegador/pular.js`). Mudou algo no pulo de trechos? Acrescente o cenário
-     nesse teste.
+     (`testes/navegador/pular.js`), e as opções da fila, a lista "A seguir" retrátil e a
+     contagem antes de avançar (`testes/navegador/opcoes.js`). Mudou um desses recursos?
+     Acrescente o cenário no teste correspondente.
 2. Releia o que mudou e compare, ponto por ponto, com o pedido original.
 3. Se algo falhar, corrija a causa (não apenas o sintoma) e verifique novamente.
 4. Só entregue quando tudo passar, com um resumo do que foi conferido e do que ficou
@@ -77,6 +79,17 @@ Não declare sucesso sem ter executado a verificação. A skill `verificar`
 - **Ortografia e tom formal:** revisar ortografia, acentuação, pontuação e
   concordância de todo texto tocado (interface, README, CHANGELOG, comentários,
   commits e PRs), em português do Brasil formal, sem gírias.
+- **Configurações:** padrões e validação ficam somente em `ui/configuracoes.js` (usado
+  pelo service worker, pela página e pelo popup). Configuração nova entra ali, na aba
+  Opções (`popup/opcoes.js`), nos dois idiomas e nos testes.
+- **Releases:** são automáticas (`.github/workflows/release.yml`), criadas quando uma
+  versão nova chega à `main`, com o pacote gerado por `npm run pacote` (somente os
+  arquivos de instalação, descobertos pelas referências do manifest). Nunca crie uma
+  release manualmente. Antes de subir a versão, escreva a seção dela no `CHANGELOG.md`:
+  ela se torna o texto da release.
+- **Ícone e capturas:** os desenhos-fonte ficam em `design/icone/` e os PNG são gerados
+  com `npm run icones`; não use logotipos nem elementos de marcas de terceiros. Mudou a
+  interface? Refaça as capturas com `npm run capturas` (páginas simuladas, dados neutros).
 - **Pull requests:** depois de abrir o PR e com a verificação passando, **fazer o
   merge automaticamente** (autorizado pelo dono do repositório). Nunca fazer merge
   com verificação falhando.

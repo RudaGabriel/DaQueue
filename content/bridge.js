@@ -1,21 +1,21 @@
 // Executa no mundo MAIN da página (document_start). Coisas possíveis somente aqui:
 //  1. Acionar a navegação SPA nativa do YouTube (sem recarregar a página inteira).
 //  2. Encapsular o handler "nexttrack" da Media Session, para que as teclas de mídia e os controles do sistema toquem
-//     o próximo vídeo da fila do DaQueue, em vez do escolhido pelo YouTube.
+//     o próximo vídeo da fila do ProQueue, em vez do escolhido pelo YouTube.
 //  3. Redirecionar as ações nativas "Adicionar à fila" do YouTube (item do menu de três pontos, botão
-//     ao passar o mouse na miniatura) para o DaQueue. A detecção lê os dados dos elementos Polymer, que o
+//     ao passar o mouse na miniatura) para o ProQueue. A detecção lê os dados dos elementos Polymer, que o
 //     content script isolado não enxerga — por isso funciona em qualquer idioma da interface.
 // Comunica-se com content.js via window.postMessage:
-//   entrada: { source: 'daqueue', type: 'navigate' | 'state' | 'getHeatmap' | 'seek' }
-//   saída: { source: 'daqueue-bridge', type: 'playNext' | 'add' | 'ended' | 'heatmap' }
+//   entrada: { source: 'proqueue', type: 'navigate' | 'state' | 'getHeatmap' | 'seek' }
+//   saída: { source: 'proqueue-bridge', type: 'playNext' | 'add' | 'ended' | 'heatmap' }
 (() => {
-  if (window.__daqueueBridge) return;
-  window.__daqueueBridge = true;
+  if (window.__proqueueBridge) return;
+  window.__proqueueBridge = true;
 
   const ID_RE = /^[\w-]{11}$/;
   let hasQueue = false;
 
-  const post = (msg) => window.postMessage({ source: 'daqueue-bridge', ...msg }, location.origin);
+  const post = (msg) => window.postMessage({ source: 'proqueue-bridge', ...msg }, location.origin);
 
   // ---------- 1. Navegação SPA ----------
 
@@ -54,7 +54,7 @@
 
   function registerNext() {
     if (!originalSetHandler || !navigator.mediaSession) return;
-    // Mantém o controle "próximo" do sistema habilitado sempre que o DaQueue ou o YouTube puder tratá-lo.
+    // Mantém o controle "próximo" do sistema habilitado sempre que o ProQueue ou o YouTube puder tratá-lo.
     const handler = hasQueue || nativeNext ? queueAwareNext : null;
     try {
       originalSetHandler.call(navigator.mediaSession, 'nexttrack', handler);
@@ -119,7 +119,7 @@
     return [];
   }
 
-  // ---------- 3. "Adicionar à fila" nativo → DaQueue ----------
+  // ---------- 3. "Adicionar à fila" nativo → ProQueue ----------
 
   // Elementos que podem carregar um comando nativo de adicionar à fila. Só o *mais próximo* é
   // inspecionado: contêineres (cards, menus) também guardam o comando em seus dados e
@@ -179,7 +179,7 @@
   // Retorna o id do vídeo se este evento tiver como alvo um controle nativo de adicionar à fila; senão, null.
   function nativeQueueTarget(target) {
     const el = target?.closest?.(ACTION_EL);
-    if (!el || el.closest('#daqueue-panel, .daq-thumb-actions')) return null;
+    if (!el || el.closest('#proqueue-panel, .pq-thumb-actions')) return null;
     const now = performance.now();
     const hit = targetCache.get(el);
     if (hit && now - hit.at < TARGET_TTL_MS) return hit.id;
@@ -228,7 +228,7 @@
   // ---------- mensagens do content script ----------
 
   window.addEventListener('message', (e) => {
-    if (e.source !== window || e.data?.source !== 'daqueue') return;
+    if (e.source !== window || e.data?.source !== 'proqueue') return;
     if (e.data.type === 'navigate' && ID_RE.test(e.data.videoId || '')) {
       navigate(e.data.videoId);
     } else if (e.data.type === 'seek' && Number.isFinite(e.data.time)) {

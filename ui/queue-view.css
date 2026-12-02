@@ -1,6 +1,6 @@
 /* Estilos compartilhados da fila: usados pelo painel na página e pelo popup da barra de ferramentas. */
 
-.daq-svg {
+.pq-svg {
   width: 24px;
   height: 24px;
   fill: currentColor;
@@ -11,94 +11,95 @@
    O YouTube define html[dark] no modo escuro (inclusive com "Usar tema do dispositivo" quando o
    SO estiver escuro). Alternar isso re-tematiza tudo em tempo real, sem necessidade de JS. */
 
-#daqueue-panel,
-.daq-toast,
-.daq-scope {
-  --daq-text: #0f0f0f;
-  --daq-text-2: #606060;
-  --daq-border: rgba(0, 0, 0, 0.1);
-  --daq-chip: rgba(0, 0, 0, 0.05);
-  --daq-chip-hover: rgba(0, 0, 0, 0.1);
-  --daq-accent: #065fd4;
-  --daq-bg: #fff;
-  --daq-switch-off: #909090;
-  --daq-knob: #fff;
+#proqueue-panel,
+.pq-toast,
+.pq-scope {
+  --pq-text: #0f0f0f;
+  --pq-text-2: #606060;
+  --pq-border: rgba(0, 0, 0, 0.1);
+  --pq-chip: rgba(0, 0, 0, 0.05);
+  --pq-chip-hover: rgba(0, 0, 0, 0.1);
+  --pq-accent: #065fd4;
+  --pq-bg: #fff;
+  --pq-switch-off: #909090;
+  --pq-knob: #fff;
   /* Destaques tingidos pela miniatura: o JS define matiz e saturação por cartão; o tema define
      o multiplicador de saturação e a luminosidade. Claro = vívido, escuro = suave. */
-  --daq-sat-k: 1.5;
-  --daq-hover-l: 91%;
-  --daq-active-l: 86%;
+  --pq-sat-k: 1.5;
+  --pq-hover-l: 91%;
+  --pq-active-l: 86%;
 }
 
-html[dark] #daqueue-panel,
-html[dark] .daq-toast,
-html[dark] .daq-scope {
-  --daq-text: #f1f1f1;
-  --daq-text-2: #aaa;
-  --daq-border: rgba(255, 255, 255, 0.2);
-  --daq-chip: rgba(255, 255, 255, 0.1);
-  --daq-chip-hover: rgba(255, 255, 255, 0.2);
-  --daq-accent: #3ea6ff;
-  --daq-bg: #0f0f0f;
-  --daq-switch-off: #717171;
-  --daq-knob: #f1f1f1;
-  --daq-sat-k: 0.5;
-  --daq-hover-l: 16%;
-  --daq-active-l: 20%;
+html[dark] #proqueue-panel,
+html[dark] .pq-toast,
+html[dark] .pq-scope {
+  --pq-text: #f1f1f1;
+  --pq-text-2: #aaa;
+  --pq-border: rgba(255, 255, 255, 0.2);
+  --pq-chip: rgba(255, 255, 255, 0.1);
+  --pq-chip-hover: rgba(255, 255, 255, 0.2);
+  --pq-accent: #3ea6ff;
+  --pq-bg: #0f0f0f;
+  --pq-switch-off: #717171;
+  --pq-knob: #f1f1f1;
+  --pq-sat-k: 0.5;
+  --pq-hover-l: 16%;
+  --pq-active-l: 20%;
   color-scheme: dark;
 }
 
 /* ---------- Painel da fila ---------- */
 
-#daqueue-panel {
+#proqueue-panel {
   color-scheme: light;
   font-family: "Roboto", "Arial", sans-serif;
-  color: var(--daq-text);
-  background: var(--daq-bg);
-  border: 1px solid var(--daq-border);
+  color: var(--pq-text);
+  background: var(--pq-bg);
+  border: 1px solid var(--pq-border);
   border-radius: 12px;
   margin-bottom: 16px;
   overflow: hidden;
 }
 
-.daq-header {
+.pq-header {
   display: flex;
   align-items: center;
   gap: 8px;
   padding: 8px 12px 8px 4px;
-  background: var(--daq-chip);
+  background: var(--pq-chip);
 }
 
-.daq-heading {
+.pq-heading {
+  overflow: hidden;
   flex: 1;
   min-width: 0;
   cursor: pointer;
   user-select: none;
 }
 
-.daq-title {
+.pq-title {
   font-size: 16px;
   font-weight: 700;
   line-height: 22px;
 }
 
-.daq-sub {
+.pq-sub {
   font-size: 12px;
   line-height: 18px;
-  color: var(--daq-text-2);
+  color: var(--pq-text-2);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.daq-icon-btn {
+.pq-icon-btn {
   width: 36px;
   height: 36px;
   padding: 0;
   border: 0;
   border-radius: 50%;
   background: transparent;
-  color: var(--daq-text);
+  color: var(--pq-text);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -106,52 +107,52 @@ html[dark] .daq-scope {
   flex: none;
 }
 
-.daq-icon-btn:hover {
-  background: var(--daq-chip-hover);
+.pq-icon-btn:hover {
+  background: var(--pq-chip-hover);
 }
 
-.daq-collapse .daq-svg {
+.pq-collapse .pq-svg {
   transition: transform 0.15s;
   transform: rotate(180deg);
 }
 
-.daq-collapsed .daq-collapse .daq-svg {
+.pq-collapsed .pq-collapse .pq-svg {
   transform: rotate(0deg);
 }
 
-.daq-collapsed .daq-body {
+.pq-collapsed .pq-body {
   display: none;
 }
 
 /* Chave de avanço automático */
-.daq-toggle {
+.pq-toggle {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   font-size: 12px;
-  color: var(--daq-text-2);
+  color: var(--pq-text-2);
   cursor: pointer;
   user-select: none;
   flex: none;
 }
 
-.daq-toggle input {
+.pq-toggle input {
   position: absolute;
   opacity: 0;
   width: 0;
   height: 0;
 }
 
-.daq-switch {
+.pq-switch {
   position: relative;
   width: 34px;
   height: 14px;
   border-radius: 7px;
-  background: var(--daq-switch-off);
+  background: var(--pq-switch-off);
   transition: background 0.15s;
 }
 
-.daq-switch::after {
+.pq-switch::after {
   content: "";
   position: absolute;
   top: -3px;
@@ -159,68 +160,205 @@ html[dark] .daq-scope {
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  background: var(--daq-knob);
+  background: var(--pq-knob);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
   transition: transform 0.15s, background 0.15s;
 }
 
-.daq-toggle input:checked + .daq-switch {
-  background: color-mix(in srgb, var(--daq-accent) 50%, transparent);
+.pq-toggle input:checked + .pq-switch {
+  background: color-mix(in srgb, var(--pq-accent) 50%, transparent);
 }
 
-.daq-toggle input:checked + .daq-switch::after {
+.pq-toggle input:checked + .pq-switch::after {
   transform: translateX(18px);
-  background: var(--daq-accent);
+  background: var(--pq-accent);
 }
 
-.daq-toggle input:focus-visible + .daq-switch {
-  outline: 2px solid var(--daq-accent);
+.pq-toggle input:focus-visible + .pq-switch {
+  outline: 2px solid var(--pq-accent);
   outline-offset: 4px;
 }
 
 /* Pílulas de ação */
-.daq-actions {
+.pq-body {
+  /* Contêiner de consulta: as ações escolhem rótulo ou só ícone pela largura da vista, não da janela. */
+  container-type: inline-size;
+  container-name: pq-body;
+}
+
+.pq-actions {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  flex-wrap: wrap; /* só quebra de linha em último caso (largura menor que três ícones) */
+  gap: 6px;
   padding: 12px 12px 4px;
 }
 
-.daq-pill {
+.pq-pill {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   height: 32px;
-  padding: 0 12px 0 8px;
+  padding: 0 10px 0 6px;
   border: 0;
   border-radius: 16px;
-  background: var(--daq-chip);
-  color: var(--daq-text);
-  font: 500 13px/1 "Roboto", "Arial", sans-serif;
+  background: var(--pq-chip);
+  color: var(--pq-text);
+  font: 500 12.5px/1 "Roboto", "Arial", sans-serif;
+  white-space: nowrap;
+  flex: none;
   cursor: pointer;
 }
 
-.daq-pill .daq-svg {
-  width: 20px;
-  height: 20px;
+.pq-pill .pq-svg {
+  width: 18px;
+  height: 18px;
 }
 
-.daq-pill:hover:not(:disabled) {
-  background: var(--daq-chip-hover);
+/* Largura insuficiente para os três rótulos (medida em pt-BR e en-US): só ícones, com área de
+   clique de 32px. O rótulo continua no DOM, oculto só visualmente, para leitores de tela. */
+@container pq-body (max-width: 360px) {
+  .pq-actions .pq-pill {
+    width: 32px;
+    padding: 0;
+    justify-content: center;
+    border-radius: 50%;
+  }
+
+  .pq-actions .pq-pill-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .pq-actions .pq-pill .pq-svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  /* Confirmação: o botão ganha o rótulo "Limpar tudo?" para que a pergunta apareça. */
+  .pq-actions .pq-clear.pq-confirm {
+    width: auto;
+    padding: 0 10px 0 6px;
+    border-radius: 16px;
+  }
+
+  .pq-actions .pq-clear.pq-confirm .pq-pill-label {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip-path: none;
+  }
 }
 
-.daq-pill:disabled {
+.pq-pill:hover:not(:disabled) {
+  background: var(--pq-chip-hover);
+}
+
+.pq-pill:disabled {
   opacity: 0.4;
   cursor: default;
 }
 
-.daq-clear.daq-confirm {
+.pq-clear.pq-confirm,
+.pq-pill.pq-clear.pq-confirm:hover:not(:disabled) {
   background: #cc0000;
   color: #fff;
 }
 
+/* Cabeçalho retrátil "A seguir" */
+.pq-upnext-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: calc(100% - 16px);
+  box-sizing: border-box;
+  margin: 8px 8px 2px;
+  padding: 4px 8px 4px 4px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--pq-text-2);
+  font: 500 12px/16px "Roboto", "Arial", sans-serif;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pq-upnext-head:hover {
+  background: var(--pq-chip);
+}
+
+.pq-upnext-head:focus-visible {
+  outline: 2px solid var(--pq-accent);
+  outline-offset: -2px;
+}
+
+.pq-upnext-head .pq-svg {
+  width: 20px;
+  height: 20px;
+  transition: transform 0.2s cubic-bezier(0.2, 0, 0, 1);
+}
+
+.pq-upnext-collapsed .pq-upnext-head .pq-svg {
+  transform: rotate(-90deg);
+}
+
+.pq-upnext-head[hidden],
+.pq-peek[hidden],
+.pq-fold[hidden] {
+  display: none;
+}
+
+/* Linha discreta com o próximo vídeo, visível com a lista minimizada */
+.pq-peek {
+  margin: 0 16px 10px 36px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--pq-text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Anima a altura da lista sem medi-la: a linha do grid vai de 1fr a 0fr */
+.pq-fold {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition:
+    grid-template-rows 0.25s cubic-bezier(0.2, 0, 0, 1),
+    opacity 0.2s;
+}
+
+.pq-fold > .pq-list {
+  min-height: 0;
+}
+
+.pq-upnext-collapsed .pq-list {
+  padding-bottom: 0;
+  overflow: hidden;
+}
+
+.pq-upnext-collapsed .pq-fold {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pq-fold,
+  .pq-upnext-head .pq-svg {
+    transition: none;
+  }
+}
+
 /* List */
-.daq-list {
+.pq-list {
   position: relative; /* referência de offsetTop para o cálculo do arrasto */
   list-style: none;
   margin: 0;
@@ -233,7 +371,7 @@ html[dark] .daq-scope {
   gap: 2px;
 }
 
-.daq-item {
+.pq-item {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -247,24 +385,24 @@ html[dark] .daq-scope {
     transform 0.2s cubic-bezier(0.2, 0, 0, 1);
 }
 
-.daq-item:hover {
-  background: var(--daq-chip);
+.pq-item:hover {
+  background: var(--pq-chip);
 }
 
 /* Estilo do YouTube: o destaque assume a matiz dominante da miniatura */
-.daq-item.daq-tinted:hover {
-  background: hsl(var(--daq-h) calc(var(--daq-s) * var(--daq-sat-k) * 1%) var(--daq-hover-l));
+.pq-item.pq-tinted:hover {
+  background: hsl(var(--pq-h) calc(var(--pq-s) * var(--pq-sat-k) * 1%) var(--pq-hover-l));
 }
 
 /* ---- Arrastar para reordenar ---- */
 
 /* Cartão agarrado: acompanha o ponteiro (sem transição de transform), fica acima dos irmãos */
-.daq-item.daq-lifted,
-.daq-item.daq-lifted:hover {
+.pq-item.pq-lifted,
+.pq-item.pq-lifted:hover {
   position: relative;
   z-index: 2;
   cursor: grabbing;
-  background: linear-gradient(var(--daq-chip), var(--daq-chip)) var(--daq-bg);
+  background: linear-gradient(var(--pq-chip), var(--pq-chip)) var(--pq-bg);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
   opacity: 0.85;
   transition:
@@ -273,12 +411,12 @@ html[dark] .daq-scope {
     opacity 0.15s;
 }
 
-.daq-item.daq-tinted.daq-lifted {
-  background: hsl(var(--daq-h) calc(var(--daq-s) * var(--daq-sat-k) * 1%) var(--daq-hover-l));
+.pq-item.pq-tinted.pq-lifted {
+  background: hsl(var(--pq-h) calc(var(--pq-s) * var(--pq-sat-k) * 1%) var(--pq-hover-l));
 }
 
 /* Ao soltar: desliza até o lugar e remove a sombra */
-.daq-item.daq-lifted.daq-settling {
+.pq-item.pq-lifted.pq-settling {
   box-shadow: none;
   opacity: 1;
   transition:
@@ -288,51 +426,51 @@ html[dark] .daq-scope {
 }
 
 /* Durante a ordenação, mantém os números de índice visíveis (eles são renumerados em tempo real) no lugar da alça */
-.daq-sorting .daq-item:hover .daq-index {
+.pq-sorting .pq-item:hover .pq-index {
   display: inline;
 }
 
-.daq-sorting .daq-item:hover .daq-grip .daq-svg {
+.pq-sorting .pq-item:hover .pq-grip .pq-svg {
   display: none;
 }
 
-.daq-lifted .daq-index {
-  color: var(--daq-text);
+.pq-lifted .pq-index {
+  color: var(--pq-text);
   font-weight: 500;
 }
 
 /* Durante a ordenação, os irmãos não exibem destaque ao passar o mouse */
-.daq-sorting .daq-item:not(.daq-lifted):hover {
+.pq-sorting .pq-item:not(.pq-lifted):hover {
   background: transparent;
 }
 
-.daq-sorting,
-.daq-sorting * {
+.pq-sorting,
+.pq-sorting * {
   cursor: grabbing !important;
 }
 
-.daq-sorting .daq-remove {
+.pq-sorting .pq-remove {
   visibility: hidden;
 }
 
 /* Usado por um quadro após a soltura para remover os transforms sem animação */
-.daq-no-anim .daq-item {
+.pq-no-anim .pq-item {
   transition: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .daq-item,
-  .daq-item.daq-lifted.daq-settling {
+  .pq-item,
+  .pq-item.pq-lifted.pq-settling {
     transition: background-color 0.15s;
   }
 }
 
 /* Número de índice; troca para uma alça de arrasto ao passar o mouse, como no painel de playlist do YouTube */
-.daq-grip {
+.pq-grip {
   width: 24px;
   display: flex;
   justify-content: center;
-  color: var(--daq-text-2);
+  color: var(--pq-text-2);
   flex: none;
   cursor: grab;
   /* Arrastos por toque ou caneta começam na alça: sem isso o navegador assume o gesto
@@ -340,39 +478,39 @@ html[dark] .daq-scope {
   touch-action: none;
 }
 
-.daq-index {
+.pq-index {
   font-size: 12px;
 }
 
-.daq-grip .daq-svg {
+.pq-grip .pq-svg {
   display: none;
   width: 16px;
   height: 16px;
 }
 
-.daq-item:hover .daq-index {
+.pq-item:hover .pq-index {
   display: none;
 }
 
-.daq-item:hover .daq-grip .daq-svg {
+.pq-item:hover .pq-grip .pq-svg {
   display: block;
 }
 
-.daq-thumb {
+.pq-thumb {
   width: 100px;
   height: 56px;
   border-radius: 8px;
   object-fit: cover;
-  background: var(--daq-chip);
+  background: var(--pq-chip);
   flex: none;
 }
 
-.daq-meta {
+.pq-meta {
   flex: 1;
   min-width: 0;
 }
 
-.daq-item-title {
+.pq-item-title {
   font-size: 14px;
   font-weight: 500;
   line-height: 20px;
@@ -382,104 +520,104 @@ html[dark] .daq-scope {
   overflow: hidden;
 }
 
-.daq-item-channel {
+.pq-item-channel {
   font-size: 12px;
   line-height: 18px;
-  color: var(--daq-text-2);
+  color: var(--pq-text-2);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.daq-remove {
+.pq-remove {
   opacity: 0;
 }
 
-.daq-item:hover .daq-remove,
-.daq-remove:focus-visible {
+.pq-item:hover .pq-remove,
+.pq-remove:focus-visible {
   opacity: 1;
 }
 
 /* Rótulos de seção ("Tocando agora" / "A seguir") */
-.daq-section {
+.pq-section {
   padding: 12px 16px 6px;
   font-size: 12px;
   font-weight: 500;
   line-height: 16px;
-  color: var(--daq-text-2);
+  color: var(--pq-text-2);
 }
 
 /* Linha do vídeo em reprodução: não faz parte da fila, então não tem recursos de arrastar ou clicar */
-.daq-now {
+.pq-now {
   padding-bottom: 4px;
 }
 
-.daq-item.daq-now-item,
-.daq-item.daq-now-item:hover {
+.pq-item.pq-now-item,
+.pq-item.pq-now-item:hover {
   cursor: default;
-  background: var(--daq-chip);
+  background: var(--pq-chip);
 }
 
-.daq-item.daq-now-item.daq-tinted,
-.daq-item.daq-now-item.daq-tinted:hover {
-  background: hsl(var(--daq-h) calc(var(--daq-s) * var(--daq-sat-k) * 1%) var(--daq-active-l));
+.pq-item.pq-now-item.pq-tinted,
+.pq-item.pq-now-item.pq-tinted:hover {
+  background: hsl(var(--pq-h) calc(var(--pq-s) * var(--pq-sat-k) * 1%) var(--pq-active-l));
 }
 
-.daq-now-item .daq-item-title {
-  color: var(--daq-text);
+.pq-now-item .pq-item-title {
+  color: var(--pq-text);
 }
 
 /* Barras animadas de "reproduzindo"; congelam quando o vídeo está pausado */
-.daq-eq {
+.pq-eq {
   display: flex;
   align-items: flex-end;
   gap: 2px;
   height: 14px;
 }
 
-.daq-eq span {
+.pq-eq span {
   width: 3px;
   height: 100%;
   border-radius: 1px;
-  background: var(--daq-accent);
+  background: var(--pq-accent);
   transform-origin: bottom;
-  animation: daq-eq 0.9s ease-in-out infinite;
+  animation: pq-eq 0.9s ease-in-out infinite;
 }
 
-.daq-eq span:nth-child(2) {
+.pq-eq span:nth-child(2) {
   animation-delay: -0.3s;
 }
 
-.daq-eq span:nth-child(3) {
+.pq-eq span:nth-child(3) {
   animation-delay: -0.6s;
 }
 
-.daq-paused .daq-eq span {
+.pq-paused .pq-eq span {
   animation-play-state: paused;
 }
 
-@keyframes daq-eq {
+@keyframes pq-eq {
   0%, 100% { transform: scaleY(0.3); }
   50% { transform: scaleY(1); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .daq-eq span {
+  .pq-eq span {
     animation: none;
     transform: scaleY(0.7);
   }
 }
 
-.daq-empty {
+.pq-empty {
   padding: 16px;
   font-size: 13px;
   line-height: 18px;
-  color: var(--daq-text-2);
+  color: var(--pq-text-2);
 }
 
 /* ---------- Toast (tema invertido, como o do YouTube) ---------- */
 
-.daq-toast {
+.pq-toast {
   position: fixed;
   left: 24px;
   bottom: 24px;
@@ -487,8 +625,8 @@ html[dark] .daq-scope {
   max-width: 360px;
   padding: 14px 16px;
   border-radius: 8px;
-  background: var(--daq-text);
-  color: var(--daq-bg);
+  background: var(--pq-text);
+  color: var(--pq-bg);
   font: 400 14px/20px "Roboto", "Arial", sans-serif;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
   opacity: 0;
@@ -497,58 +635,58 @@ html[dark] .daq-scope {
   pointer-events: none;
 }
 
-.daq-toast.daq-show {
+.pq-toast.pq-show {
   opacity: 1;
   transform: none;
 }
 
 /* ---------- Mini controles de reprodução atual (popup) ---------- */
 
-.daq-ctrls {
+.pq-ctrls {
   display: flex;
   gap: 2px;
   flex: none;
 }
 
-.daq-ctrl {
+.pq-ctrl {
   width: 32px;
   height: 32px;
 }
 
-.daq-ctrl .daq-svg {
+.pq-ctrl .pq-svg {
   width: 22px;
   height: 22px;
 }
 
-.daq-ctrl:disabled {
+.pq-ctrl:disabled {
   opacity: 0.4;
   cursor: default;
 }
 
-.daq-ctrl:disabled:hover {
+.pq-ctrl:disabled:hover {
   background: transparent;
 }
 
 /* ---------- Modo popup: ocupa todo o popup, sempre expandido ---------- */
 
-#daqueue-panel.daq-popup {
+#proqueue-panel.pq-popup {
   border: 0;
   border-radius: 0;
   margin: 0;
 }
 
-.daq-popup .daq-header {
+.pq-popup .pq-header {
   padding-left: 16px;
 }
 
-.daq-popup .daq-heading {
+.pq-popup .pq-heading {
   cursor: default;
 }
 
-.daq-popup .daq-list {
+.pq-popup .pq-list {
   max-height: 340px;
 }
 
-.daq-empty .daq-pill {
+.pq-empty .pq-pill {
   margin-top: 12px;
 }

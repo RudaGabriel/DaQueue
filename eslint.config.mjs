@@ -1,4 +1,4 @@
-// DaQueue — eslint.config.mjs
+// ProQueue — eslint.config.mjs
 // Lint de todo o projeto (npm run lint). Além das regras recomendadas, proíbe
 // sombrear variáveis (ex.: um parâmetro "t" escondendo a função de tradução t()).
 import js from '@eslint/js';
@@ -32,7 +32,7 @@ export default [
     rules: regrasComuns,
   },
   {
-    files: ['testes/**/*.js'],
+    files: ['testes/**/*.js', 'ferramentas/**/*.js'],
     languageOptions: { ecmaVersion: 2023, sourceType: 'commonjs', globals: { ...globals.node } },
     rules: regrasComuns,
   },

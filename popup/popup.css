@@ -21,7 +21,7 @@ html[dark] body {
 }
 
 /* O toast ocupa a borda inferior do popup, em vez do canto da página */
-.daq-toast {
+.pq-toast {
   left: 12px;
   right: 12px;
   bottom: 12px;
@@ -41,44 +41,44 @@ body {
 
 /* ---------- Abas: estilo da página de canal do YouTube (texto + sublinhado deslizante) ---------- */
 
-.daq-tabs {
+.pq-tabs {
   position: relative;
   flex: none;
   display: flex;
   padding: 0 8px;
-  border-bottom: 1px solid var(--daq-border);
-  background: var(--daq-bg);
+  border-bottom: 1px solid var(--pq-border);
+  background: var(--pq-bg);
 }
 
-.daq-tab {
+.pq-tab {
   flex: 1;
   height: 44px;
   border: 0;
   background: transparent;
-  color: var(--daq-text-2);
+  color: var(--pq-text-2);
   font: 500 14px/1 "Roboto", "Arial", sans-serif;
   cursor: pointer;
   transition: color 0.2s;
 }
 
-.daq-tab:hover,
-.daq-tab[aria-selected="true"] {
-  color: var(--daq-text);
+.pq-tab:hover,
+.pq-tab[aria-selected="true"] {
+  color: var(--pq-text);
 }
 
-.daq-tab:focus-visible {
-  outline: 2px solid var(--daq-accent);
+.pq-tab:focus-visible {
+  outline: 2px solid var(--pq-accent);
   outline-offset: -4px;
   border-radius: 6px;
 }
 
-.daq-tab-indicator {
+.pq-tab-indicator {
   position: absolute;
   left: 0;
   bottom: -1px;
   height: 2px;
   border-radius: 2px;
-  background: var(--daq-text);
+  background: var(--pq-text);
   transition:
     transform 0.28s cubic-bezier(0.2, 0, 0, 1),
     width 0.28s cubic-bezier(0.2, 0, 0, 1);
@@ -86,7 +86,7 @@ body {
 
 /* ---------- Painéis ---------- */
 
-.daq-panes {
+.pq-panes {
   position: relative;
   flex: 0 1 auto;
   min-height: 0;
@@ -95,20 +95,20 @@ body {
   overflow: hidden;
 }
 
-.daq-pane {
+.pq-pane {
   flex: 0 1 auto;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  background: var(--daq-bg);
+  background: var(--pq-bg);
 }
 
-.daq-pane[hidden] {
+.pq-pane[hidden] {
   display: none;
 }
 
 /* Painel que sai durante a troca: fica sobreposto ao que entra, para não afetar o layout */
-.daq-pane.daq-leaving {
+.pq-pane.pq-leaving {
   position: absolute;
   top: 0;
   left: 0;
@@ -117,33 +117,37 @@ body {
 }
 
 /* Fila: cadeia que pode encolher até a lista, único elemento que rola */
-.daq-pane > #daqueue-panel.daq-popup {
+.pq-pane > #proqueue-panel.pq-popup {
   flex: 0 1 auto;
   min-height: 0;
   display: flex;
   flex-direction: column;
 }
 
-.daq-popup .daq-body {
+.pq-popup .pq-body {
   flex: 0 1 auto;
   min-height: 0;
   display: flex;
   flex-direction: column;
 }
 
-.daq-popup .daq-body > * {
+.pq-popup .pq-body > * {
   flex: none;
 }
 
-.daq-popup .daq-body > .daq-list {
+.pq-popup .pq-body > .pq-fold {
   flex: 0 1 auto;
+  min-height: 0;
+}
+
+.pq-popup .pq-fold > .pq-list {
   min-height: 0;
   max-height: none;
   overflow-y: auto;
 }
 
 /* As configurações rolam dentro do próprio painel (somente quando realmente transbordam) */
-.daq-pane > .daq-settings {
+.pq-pane > .pq-settings {
   flex: 0 1 auto;
   min-height: 0;
   overflow-y: auto;
@@ -152,34 +156,34 @@ body {
 
 /* Enquanto a troca de aba é animada, a altura fica brevemente pequena demais para o painel que entra:
    suprime a rolagem para que nenhuma barra de rolagem apareça (e as larguras não mudem) durante a transição. */
-.daq-switching .daq-pane > .daq-settings,
-.daq-switching .daq-list {
+.pq-switching .pq-pane > .pq-settings,
+.pq-switching .pq-list {
   overflow: hidden;
 }
 
 /* ---------- Configurações de pulo ---------- */
 
-.daq-settings {
-  color: var(--daq-text);
-  background: var(--daq-bg);
+.pq-settings {
+  color: var(--pq-text);
+  background: var(--pq-bg);
   font-family: "Roboto", "Arial", sans-serif;
 }
 
-.daq-settings .daq-header {
+.pq-settings .pq-header {
   padding-left: 16px;
 }
 
-.daq-settings-body {
+.pq-settings-body {
   padding: 2px 8px 4px;
   transition: opacity 0.15s;
 }
 
-.daq-settings-body.daq-disabled .daq-cat:not(:last-child) {
+.pq-settings-body.pq-disabled .pq-cat:not(:last-child) {
   opacity: 0.45;
   pointer-events: none;
 }
 
-.daq-cat {
+.pq-cat {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -187,74 +191,74 @@ body {
   border-radius: 10px;
 }
 
-.daq-cat:hover {
-  background: var(--daq-chip);
+.pq-cat:hover {
+  background: var(--pq-chip);
 }
 
-.daq-cat-dot {
+.pq-cat-dot {
   width: 10px;
   height: 10px;
   border-radius: 3px;
   flex: none;
 }
 
-.daq-cat-text {
+.pq-cat-text {
   flex: 1;
   min-width: 0;
 }
 
-.daq-cat-label {
+.pq-cat-label {
   font-size: 13px;
   font-weight: 500;
   line-height: 18px;
 }
 
-.daq-cat-desc {
+.pq-cat-desc {
   font-size: 11.5px;
   line-height: 14px;
-  color: var(--daq-text-2);
+  color: var(--pq-text-2);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 /* Controle segmentado Automático / Botão / Desligado */
-.daq-seg-ctl {
+.pq-seg-ctl {
   display: flex;
   flex: none;
   padding: 2px;
   border-radius: 8px;
-  background: var(--daq-chip);
+  background: var(--pq-chip);
 }
 
-.daq-seg-ctl button {
+.pq-seg-ctl button {
   height: 26px;
   padding: 0 9px;
   border: 0;
   border-radius: 6px;
   background: transparent;
-  color: var(--daq-text-2);
+  color: var(--pq-text-2);
   font: 500 11.5px/1 "Roboto", "Arial", sans-serif;
   cursor: pointer;
 }
 
-.daq-seg-ctl button:hover {
-  color: var(--daq-text);
+.pq-seg-ctl button:hover {
+  color: var(--pq-text);
 }
 
-.daq-seg-ctl button[aria-pressed="true"] {
-  background: var(--daq-bg);
-  color: var(--daq-text);
+.pq-seg-ctl button[aria-pressed="true"] {
+  background: var(--pq-bg);
+  color: var(--pq-text);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
 }
 
-.daq-credit {
+.pq-credit {
   padding: 2px 16px 12px;
   font-size: 11px;
   line-height: 15px;
-  color: var(--daq-text-2);
+  color: var(--pq-text-2);
 }
 
-.daq-credit a {
-  color: var(--daq-accent);
+.pq-credit a {
+  color: var(--pq-accent);
 }

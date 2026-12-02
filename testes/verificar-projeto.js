@@ -1,4 +1,4 @@
-// DaQueue — testes/verificar-projeto.js
+// ProQueue — testes/verificar-projeto.js
 // Verificações rápidas do projeto inteiro, sem dependências:
 // - sintaxe de todo arquivo .js (node --check);
 // - JSON válido no manifest, no package.json e nos _locales;
@@ -57,7 +57,7 @@ if (manifest) {
   ].filter(Boolean);
   for (const arquivo of citados) if (!existe(arquivo)) falha(`manifest.json cita um arquivo que não existe: ${arquivo}`);
 
-  // O i18n precisa vir antes de qualquer outro script que use DaQueueI18n.
+  // O i18n precisa vir antes de qualquer outro script que use ProQueueI18n.
   const isolado = (manifest.content_scripts || []).find((c) => (c.js || []).includes('ui/queue-view.js'));
   if (isolado && isolado.js[0] !== 'ui/i18n.js') falha('manifest.json: ui/i18n.js deve ser o primeiro content script');
 

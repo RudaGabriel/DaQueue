@@ -1,6 +1,6 @@
 /* v2 pulo de trechos: os botões e o aviso ficam dentro de #movie_player, para aparecerem também em tela cheia. */
 
-.daq-player-actions {
+.pq-player-actions {
   position: absolute;
   right: 16px;
   bottom: 72px;
@@ -14,7 +14,7 @@
 
 /* as posições inferiores são definidas por skip.js (layoutOverlay) para ficar acima dos overlays do próprio YouTube */
 
-.daq-skip-btn {
+.pq-skip-btn {
   pointer-events: auto;
   display: inline-flex;
   align-items: center;
@@ -33,23 +33,23 @@
     opacity 0.2s;
 }
 
-.daq-skip-btn:hover {
+.pq-skip-btn:hover {
   background: rgba(0, 0, 0, 0.9);
 }
 
-.daq-skip-btn .daq-svg {
+.pq-skip-btn .pq-svg {
   width: 20px;
   height: 20px;
   fill: currentColor;
 }
 
 /* Avançar acompanha os controles do player: fica oculto enquanto eles se escondem automaticamente. O botão de pular permanece visível. */
-#movie_player.ytp-autohide .daq-jump-btn {
+#movie_player.ytp-autohide .pq-jump-btn {
   opacity: 0;
   pointer-events: none;
 }
 
-.daq-skip-notice {
+.pq-skip-notice {
   position: absolute;
   left: 16px;
   bottom: 72px;
@@ -65,7 +65,7 @@
   backdrop-filter: blur(4px);
 }
 
-.daq-skip-undo {
+.pq-skip-undo {
   border: 0;
   border-radius: 4px;
   padding: 6px 8px;
@@ -75,32 +75,32 @@
   cursor: pointer;
 }
 
-.daq-skip-undo:hover {
+.pq-skip-undo:hover {
   background: rgba(255, 255, 255, 0.12);
 }
 
 /* o display:flex acima sobrescreveria o atributo hidden */
-.daq-skip-btn[hidden],
-.daq-skip-notice[hidden] {
+.pq-skip-btn[hidden],
+.pq-skip-notice[hidden] {
   display: none !important;
 }
 
 /* Marcações dos segmentos na barra de progresso */
-.daq-seg-markers {
+.pq-seg-markers {
   position: absolute;
   inset: 0;
   z-index: 35;
   pointer-events: none;
 }
 
-.daq-seg {
+.pq-seg {
   position: absolute;
   top: 0;
   bottom: 0;
   opacity: 0.85;
 }
 
-.daq-seg-poi {
+.pq-seg-poi {
   width: 4px;
   margin-left: -2px;
   opacity: 1;

@@ -1,10 +1,10 @@
 /* ---------- Botão "adicionar à fila" na miniatura ---------- */
 
-.daq-thumb-host {
+.pq-thumb-host {
   position: relative;
 }
 
-.daq-thumb-actions {
+.pq-thumb-actions {
   position: absolute;
   top: 4px;
   left: 4px;
@@ -17,12 +17,12 @@
   transition: opacity 0.1s;
 }
 
-.daq-thumb-host:hover .daq-thumb-actions,
-.daq-thumb-actions:focus-within {
+.pq-thumb-host:hover .pq-thumb-actions,
+.pq-thumb-actions:focus-within {
   opacity: 1;
 }
 
-.daq-add-btn {
+.pq-add-btn {
   height: 28px;
   padding: 0 5px;
   border: 0;
@@ -36,17 +36,17 @@
   white-space: nowrap;
 }
 
-.daq-add-btn:hover {
+.pq-add-btn:hover {
   background: #000;
 }
 
-.daq-add-btn .daq-svg {
+.pq-add-btn .pq-svg {
   width: 18px;
   height: 18px;
 }
 
 /* O rótulo desliza ao passar o mouse, como os botões "Assistir mais tarde" e "Adicionar à fila" do YouTube */
-.daq-add-label {
+.pq-add-label {
   max-width: 0;
   overflow: hidden;
   opacity: 0;
@@ -56,10 +56,77 @@
     margin 0.2s;
 }
 
-.daq-add-btn:hover .daq-add-label,
-.daq-add-btn:focus-visible .daq-add-label {
+.pq-add-btn:hover .pq-add-label,
+.pq-add-btn:focus-visible .pq-add-label {
   max-width: 120px;
   opacity: 1;
   margin: 0 3px 0 6px;
 }
 
+
+/* Opção "Botões nas miniaturas" desligada */
+html[data-pq-sem-miniaturas] .pq-thumb-actions {
+  display: none !important;
+}
+
+/* ---------- Contagem antes de avançar (sobre o player, inclusive em tela cheia) ---------- */
+
+.pq-countdown {
+  position: absolute;
+  left: 50%;
+  bottom: 84px;
+  transform: translateX(-50%);
+  z-index: 75;
+  max-width: min(420px, calc(100% - 32px));
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: rgba(15, 15, 15, 0.9);
+  color: #fff;
+  font: 400 14px/20px "Roboto", "Arial", sans-serif;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pq-countdown-texto {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.pq-countdown-acoes {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.pq-countdown-btn {
+  height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font: 500 13px/1 "Roboto", "Arial", sans-serif;
+  cursor: pointer;
+}
+
+.pq-countdown-btn:hover {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.pq-countdown-btn:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.pq-countdown-agora {
+  background: #fff;
+  color: #0f0f0f;
+}
+
+.pq-countdown-agora:hover {
+  background: #e5e5e5;
+}
