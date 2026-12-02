@@ -335,6 +335,9 @@ html[dark] .daq-scope {
   color: var(--daq-text-2);
   flex: none;
   cursor: grab;
+  /* Touch/pen drags start on the grip: without this the browser claims the gesture
+     for scrolling and fires pointercancel mid-drag. */
+  touch-action: none;
 }
 
 .daq-index {

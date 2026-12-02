@@ -25,7 +25,8 @@
   const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
   const ytTab = activeTab?.url?.startsWith(`${YT}/`) ? activeTab : null;
 
-  const send = (msg) => chrome.runtime.sendMessage({ ...msg, incognito }).catch(() => null);
+  // undefined = background unreachable; null = handled with nothing to return.
+  const send = (msg) => chrome.runtime.sendMessage({ ...msg, incognito }).catch(() => undefined);
   const tabMessage = (msg) => (ytTab ? chrome.tabs.sendMessage(ytTab.id, msg).catch(() => null) : Promise.resolve(null));
 
   async function play(id) {
@@ -35,9 +36,10 @@
       return;
     }
     // Content script may be missing (tab not reloaded since install) → plain navigation.
+    // It acknowledges with {ok:true}; anything else counts as not delivered.
     const delivered = await chrome.tabs
       .sendMessage(ytTab.id, { type: 'navigate', id })
-      .then(() => true, () => false);
+      .then((ack) => !!ack?.ok, () => false);
     if (!delivered) await chrome.tabs.update(ytTab.id, { url });
   }
 
@@ -50,19 +52,37 @@
 
   let now = null;
 
+  // One play action at a time: a double click must not take two videos off the queue.
+  let playing = false;
+  async function exclusive(task) {
+    if (playing) return;
+    playing = true;
+    try {
+      await task();
+    } catch (err) {
+      console.warn('[DaQueue]', err);
+      toast('Could not play video');
+    } finally {
+      playing = false;
+    }
+  }
+
   const view = createQueueView({
     mode: 'popup',
     send,
     emptyExtra: openYouTube,
-    async onPlayItem(id) {
-      const item = await send({ type: 'take', id });
-      if (item?.id) play(item.id);
-    },
-    async onPlayNext() {
-      const item = await send({ type: 'next' });
-      if (item?.id) play(item.id);
-      else toast('Queue is empty');
-    },
+    onPlayItem: (id) =>
+      exclusive(async () => {
+        const item = await send({ type: 'take', id });
+        if (item?.id) await play(item.id);
+      }),
+    onPlayNext: () =>
+      exclusive(async () => {
+        const item = await send({ type: 'next' });
+        if (item?.id) await play(item.id);
+        else if (item === null) toast('Queue is empty');
+        else toast('Could not play next video');
+      }),
     async onAddCurrent() {
       if (!now) return;
       const res = await send({ type: 'add', id: now.id, hint: { title: now.title, channel: now.channel } });
@@ -181,11 +201,14 @@
     chrome.storage[queueArea].get('queue'),
     chrome.storage.local.get('settings'),
   ]);
-  view.setState({ queue, settings: { ...DEFAULT_SETTINGS, ...settings } });
+  view.setState({ queue: Array.isArray(queue) ? queue : [], settings: { ...DEFAULT_SETTINGS, ...settings } });
   skipUI.render(window.DaQueueSkip.resolve(settings));
 
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === queueArea && changes.queue) view.setState({ queue: changes.queue.newValue || [] });
+    if (area === queueArea && changes.queue) {
+      const q = changes.queue.newValue;
+      view.setState({ queue: Array.isArray(q) ? q : [] });
+    }
     if (area === 'local' && changes.settings) {
       view.setState({ settings: { ...DEFAULT_SETTINGS, ...changes.settings.newValue } });
       skipUI.render(window.DaQueueSkip.resolve(changes.settings.newValue));
@@ -194,8 +217,16 @@
   });
 
   // ---- now playing: poll the active YouTube tab while the popup is open ----
+  let polling = false; // a slow tab must not pile up overlapping polls
   async function pollNow() {
-    const res = await tabMessage({ type: 'getNowPlaying' });
+    if (polling) return;
+    polling = true;
+    let res;
+    try {
+      res = await tabMessage({ type: 'getNowPlaying' });
+    } finally {
+      polling = false;
+    }
     now = res?.id ? { id: res.id, title: res.title, channel: res.channel } : null;
     view.setNowPlaying(now);
     if (res) view.setPaused(res.paused);
@@ -273,4 +304,11 @@
     render(cfg);
     return { el: root, render };
   }
-})();
+})().catch((err) => {
+  // Never leave a blank popup: say what happened instead.
+  console.error('[DaQueue] popup', err);
+  const msg = document.createElement('div');
+  msg.className = 'daq-empty';
+  msg.textContent = 'DaQueue could not load. Close and reopen this popup.';
+  document.body?.append(msg);
+});

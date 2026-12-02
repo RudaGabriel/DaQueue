@@ -8,9 +8,21 @@
 const DEFAULT_SETTINGS = { autoAdvance: true, collapsed: false };
 const ID_RE = /^[\w-]{11}$/;
 const YT_ORIGIN = 'https://www.youtube.com';
+const FETCH_TIMEOUT_MS = 8000;
+const MAX_TEXT = 300; // cap for titles/channels coming from page DOM
 
 // Content scripts need this to read the incognito queue from storage.session.
-chrome.storage.session.setAccessLevel({ accessLevel: 'TRUSTED_AND_UNTRUSTED_CONTEXTS' });
+chrome.storage.session
+  .setAccessLevel({ accessLevel: 'TRUSTED_AND_UNTRUSTED_CONTEXTS' })
+  .catch((err) => console.warn('[DaQueue] setAccessLevel', err));
+
+const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+const cleanText = (v) => (typeof v === 'string' ? v.trim().slice(0, MAX_TEXT) : '');
+
+// A hung server must never leave a request (and the caller awaiting it) pending forever.
+function fetchWithTimeout(url) {
+  return fetch(url, { credentials: 'omit', signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+}
 
 function queueArea(incognito) {
   return incognito ? chrome.storage.session : chrome.storage.local;
@@ -27,28 +39,36 @@ function parseVideoId(url) {
 }
 
 async function getQueue(incognito) {
-  const { queue = [] } = await queueArea(incognito).get('queue');
-  return queue;
+  const { queue } = await queueArea(incognito).get('queue');
+  // Corrupt/foreign data must not break every handler: keep only well-formed items.
+  return Array.isArray(queue) ? queue.filter((v) => isObject(v) && ID_RE.test(v.id || '')) : [];
 }
 
-// Serialize read-modify-write cycles so concurrent messages can't clobber each other.
+// Serialize every read-modify-write cycle (queue *and* settings) so concurrent
+// messages can't clobber each other. Tasks must never call serialize() themselves.
 let lock = Promise.resolve();
+function serialize(task) {
+  const run = lock.then(task);
+  lock = run.catch(() => {});
+  return run;
+}
+
 function mutate(incognito, fn) {
-  const run = lock.then(async () => {
+  return serialize(async () => {
     const queue = await getQueue(incognito);
     const result = fn(queue);
     await queueArea(incognito).set({ queue });
     return result;
   });
-  lock = run.catch(() => {});
-  return run;
 }
 
 async function fetchMeta(id) {
   try {
     const target = encodeURIComponent(`${YT_ORIGIN}/watch?v=${id}`);
-    const res = await fetch(`${YT_ORIGIN}/oembed?format=json&url=${target}`, { credentials: 'omit' });
-    return res.ok ? await res.json() : null;
+    const res = await fetchWithTimeout(`${YT_ORIGIN}/oembed?format=json&url=${target}`);
+    if (!res.ok) return null;
+    const json = await res.json();
+    return isObject(json) ? json : null;
   } catch {
     return null;
   }
@@ -56,8 +76,9 @@ async function fetchMeta(id) {
 
 // next=true puts the video at the front ("play next"); if it's already queued it's
 // moved to the front instead of duplicated.
-async function addVideo(incognito, id, hint = {}, next = false) {
-  if (!ID_RE.test(id || '')) return { status: 'invalid' };
+async function addVideo(incognito, id, hint, next = false) {
+  if (typeof id !== 'string' || !ID_RE.test(id)) return { status: 'invalid' };
+  hint = isObject(hint) ? hint : {};
   const existing = await getQueue(incognito);
   const queued = existing.some((v) => v.id === id);
   if (queued && !next) return { status: 'duplicate', length: existing.length };
@@ -73,8 +94,8 @@ async function addVideo(incognito, id, hint = {}, next = false) {
     }
     const item = {
       id,
-      title: meta?.title || hint.title || id,
-      channel: meta?.author_name || hint.channel || '',
+      title: cleanText(meta?.title) || cleanText(hint.title) || id,
+      channel: cleanText(meta?.author_name) || cleanText(hint.channel),
       thumb: `https://i.ytimg.com/vi/${id}/mqdefault.jpg`,
       addedAt: Date.now(),
     };
@@ -99,20 +120,30 @@ function addResultText(res) {
 // the service worker can read i.ytimg.com pixels (host permission bypasses CORS);
 // a content script's canvas would be tainted.
 const colorCache = new Map();
+const COLOR_CACHE_MAX = 500;
 
 function thumbColor(id) {
-  if (!ID_RE.test(id || '')) return null;
-  if (!colorCache.has(id)) colorCache.set(id, computeThumbColor(id).catch(() => null));
+  if (typeof id !== 'string' || !ID_RE.test(id)) return null;
+  if (!colorCache.has(id)) {
+    if (colorCache.size >= COLOR_CACHE_MAX) colorCache.delete(colorCache.keys().next().value); // oldest
+    const job = computeThumbColor(id).catch(() => null);
+    colorCache.set(id, job);
+    // Don't remember failures (network blips): the next request retries.
+    job.then((c) => {
+      if (!c && colorCache.get(id) === job) colorCache.delete(id);
+    });
+  }
   return colorCache.get(id);
 }
 
 async function computeThumbColor(id) {
-  const res = await fetch(`https://i.ytimg.com/vi/${id}/mqdefault.jpg`, { credentials: 'omit' });
+  const res = await fetchWithTimeout(`https://i.ytimg.com/vi/${id}/mqdefault.jpg`);
   if (!res.ok) return null;
   const w = 32, h = 18;
   const bitmap = await createImageBitmap(await res.blob(), { resizeWidth: w, resizeHeight: h, resizeQuality: 'low' });
   const ctx = new OffscreenCanvas(w, h).getContext('2d');
   ctx.drawImage(bitmap, 0, 0);
+  bitmap.close();
   const { data } = ctx.getImageData(0, 0, w, h);
 
   // Circular mean of hue, weighted by saturation² so vivid colours dominate.
@@ -147,52 +178,81 @@ async function computeThumbColor(id) {
 const SB_API = 'https://sponsor.ajay.app/api/skipSegments';
 const SB_CATEGORIES = ['sponsor', 'selfpromo', 'interaction', 'intro', 'outro', 'preview', 'filler', 'music_offtopic', 'poi_highlight'];
 const SEGMENT_TTL = 10 * 60 * 1000;
+const SEGMENT_CACHE_MAX = 200;
 const segmentCache = new Map(); // id -> { at, segments }
+const segmentInflight = new Map(); // id -> Promise (dedupes concurrent lookups)
 
 async function sha256Hex(text) {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-async function getSegments(id) {
-  if (!ID_RE.test(id || '')) return [];
+// Resolves to an array (definitive answer, possibly empty) or null (transient
+// failure: offline, timeout, 5xx, 429…) so the caller knows it may retry.
+function getSegments(id) {
+  if (typeof id !== 'string' || !ID_RE.test(id)) return Promise.resolve([]);
   const hit = segmentCache.get(id);
-  if (hit && Date.now() - hit.at < SEGMENT_TTL) return hit.segments;
+  if (hit && Date.now() - hit.at < SEGMENT_TTL) return Promise.resolve(hit.segments);
+  if (!segmentInflight.has(id)) {
+    const job = fetchSegments(id).finally(() => segmentInflight.delete(id));
+    segmentInflight.set(id, job);
+  }
+  return segmentInflight.get(id);
+}
+
+async function fetchSegments(id) {
   try {
     const prefix = (await sha256Hex(id)).slice(0, 4);
     const query =
       `categories=${encodeURIComponent(JSON.stringify(SB_CATEGORIES))}` +
       `&actionTypes=${encodeURIComponent(JSON.stringify(['skip', 'poi']))}`;
-    const res = await fetch(`${SB_API}/${prefix}?${query}`, { credentials: 'omit' });
+    const res = await fetchWithTimeout(`${SB_API}/${prefix}?${query}`);
     let segments = [];
     if (res.ok) {
-      const entry = (await res.json()).find((v) => v.videoID === id);
-      segments = (entry?.segments || [])
-        .filter((s) => Array.isArray(s.segment) && s.segment.length === 2)
+      const body = await res.json();
+      const entry = Array.isArray(body) ? body.find((v) => v?.videoID === id) : null;
+      segments = (Array.isArray(entry?.segments) ? entry.segments : [])
+        .filter((s) => isObject(s) && Array.isArray(s.segment) && s.segment.length === 2)
         .map((s) => ({
-          uuid: s.UUID,
+          // Unique per segment even if the API ever omits UUID ('' would make one
+          // "watch this segment" choice apply to every UUID-less segment).
+          uuid: typeof s.UUID === 'string' && s.UUID ? s.UUID : `${s.category}:${s.segment[0]}:${s.segment[1]}`,
           category: s.category,
           actionType: s.actionType,
           start: +s.segment[0],
           end: +s.segment[1],
           videoDuration: +s.videoDuration || 0,
         }))
+        .filter((s) => Number.isFinite(s.start) && Number.isFinite(s.end) && s.start >= 0 && s.end >= s.start)
         .sort((a, b) => a.start - b.start);
     } else if (res.status !== 404) {
-      return []; // server trouble: don't cache, try again next time
+      return null; // server trouble: don't cache, caller may retry
     }
+    if (segmentCache.size >= SEGMENT_CACHE_MAX) segmentCache.delete(segmentCache.keys().next().value);
     segmentCache.set(id, { at: Date.now(), segments });
     return segments;
   } catch {
-    return [];
+    return null; // network error / timeout / bad JSON
   }
 }
 
-async function setSettings(patch) {
-  const { settings } = await chrome.storage.local.get('settings');
-  const next = { ...DEFAULT_SETTINGS, ...settings, ...patch };
-  await chrome.storage.local.set({ settings: next });
-  return next;
+// Only known keys with the right types get stored; anything else is dropped.
+function cleanSettingsPatch(patch) {
+  const out = {};
+  if (!isObject(patch)) return out;
+  if (typeof patch.autoAdvance === 'boolean') out.autoAdvance = patch.autoAdvance;
+  if (typeof patch.collapsed === 'boolean') out.collapsed = patch.collapsed;
+  if (isObject(patch.skip)) out.skip = patch.skip; // validated on read by DaQueueSkip.resolve()
+  return out;
+}
+
+function setSettings(patch) {
+  return serialize(async () => {
+    const { settings } = await chrome.storage.local.get('settings');
+    const next = { ...DEFAULT_SETTINGS, ...(isObject(settings) ? settings : {}), ...cleanSettingsPatch(patch) };
+    await chrome.storage.local.set({ settings: next });
+    return next;
+  });
 }
 
 // Each handler gets (message, incognito) — incognito comes from the sender tab.
@@ -206,10 +266,15 @@ const handlers = {
       const i = q.findIndex((v) => v.id === m.id);
       if (i >= 0) q.splice(i, 1);
     }),
+  // The id (when sent) is authoritative: if the queue changed since the sender
+  // computed `from`, locate the dragged item by id instead of moving a stranger.
   move: (m, inc) =>
     mutate(inc, (q) => {
-      if (!Number.isInteger(m.from) || !Number.isInteger(m.to) || m.from < 0 || m.from >= q.length) return;
-      const [item] = q.splice(m.from, 1);
+      if (!Number.isInteger(m.to)) return;
+      let from = m.from;
+      if (typeof m.id === 'string' && q[from]?.id !== m.id) from = q.findIndex((v) => v.id === m.id);
+      if (!Number.isInteger(from) || from < 0 || from >= q.length) return;
+      const [item] = q.splice(from, 1);
       q.splice(Math.max(0, Math.min(m.to, q.length)), 0, item);
     }),
   clear: (_m, inc) => mutate(inc, (q) => void q.splice(0)),
@@ -225,11 +290,24 @@ const handlers = {
 };
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
-  const handler = handlers[msg?.type];
-  if (!handler) return false;
+  // hasOwn: 'constructor', 'toString'… must not resolve through the prototype chain.
+  if (!isObject(msg) || typeof msg.type !== 'string' || !Object.hasOwn(handlers, msg.type)) return false;
+  const handler = handlers[msg.type];
   // Tabs report their own mode; the popup (no tab) passes it explicitly.
   const incognito = sender.tab ? !!sender.tab.incognito : !!msg.incognito;
-  Promise.resolve(handler(msg, incognito)).then(sendResponse, (err) => sendResponse({ error: String(err) }));
+  let result;
+  try {
+    result = handler(msg, incognito);
+  } catch (err) {
+    result = Promise.reject(err);
+  }
+  Promise.resolve(result).then(
+    (value) => sendResponse(value === undefined ? null : value),
+    (err) => {
+      console.warn('[DaQueue]', msg.type, err);
+      sendResponse({ error: String(err) });
+    }
+  );
   return true;
 });
 
@@ -238,69 +316,101 @@ const badgeText = (queue) => (queue.length ? String(queue.length) : '');
 
 async function updateBadges() {
   const [normal, priv] = await Promise.all([getQueue(false), getQueue(true)]);
-  chrome.action.setBadgeText({ text: badgeText(normal) });
+  await chrome.action.setBadgeText({ text: badgeText(normal) });
   const tabs = await chrome.tabs.query({});
   for (const t of tabs) {
-    if (t.incognito) chrome.action.setBadgeText({ tabId: t.id, text: badgeText(priv) });
+    if (t.incognito) chrome.action.setBadgeText({ tabId: t.id, text: badgeText(priv) }).catch(() => {});
   }
 }
 
-chrome.action.setBadgeBackgroundColor({ color: '#cc0000' });
-updateBadges();
+// Coalesce: storage bursts would otherwise run overlapping updates out of order.
+let badgeRun = Promise.resolve();
+function scheduleBadges() {
+  badgeRun = badgeRun.then(updateBadges).catch((err) => console.warn('[DaQueue] badge', err));
+}
+
+chrome.action.setBadgeBackgroundColor({ color: '#cc0000' }).catch(() => {});
+scheduleBadges();
 chrome.storage.onChanged.addListener((changes, area) => {
-  if ((area === 'local' || area === 'session') && changes.queue) updateBadges();
+  if ((area === 'local' || area === 'session') && changes.queue) scheduleBadges();
 });
+// Any status change (not only 'complete'): a fresh incognito tab must never show
+// the normal queue's count, even briefly.
 chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
-  if (tab.incognito && info.status === 'complete') {
-    chrome.action.setBadgeText({ tabId, text: badgeText(await getQueue(true)) });
+  if (!tab?.incognito || !info.status) return;
+  try {
+    await chrome.action.setBadgeText({ tabId, text: badgeText(await getQueue(true)) });
+  } catch {
+    /* tab closed meanwhile */
   }
 });
 
-// Incognito queue dies with the incognito session.
+// Incognito queue dies with the incognito session (through the lock, so an
+// in-flight mutation can't write it back afterwards).
 chrome.windows.onRemoved.addListener(async () => {
-  const windows = await chrome.windows.getAll();
-  if (!windows.some((w) => w.incognito)) chrome.storage.session.remove('queue');
+  try {
+    const windows = await chrome.windows.getAll();
+    if (!windows.some((w) => w.incognito)) await mutate(true, (q) => void q.splice(0));
+  } catch (err) {
+    console.warn('[DaQueue]', err);
+  }
 });
 
 // ---- Install: context menus + default settings ----
-chrome.runtime.onInstalled.addListener(async () => {
-  await setSettings({});
+// Menus first and independent of settings: a storage error must not leave the
+// extension without its menus until the next update.
+chrome.runtime.onInstalled.addListener(() => {
   const link = { contexts: ['link'], targetUrlPatterns: ['*://www.youtube.com/watch*', '*://youtu.be/*'] };
   const page = { contexts: ['page'], documentUrlPatterns: ['*://www.youtube.com/watch*'] };
+  const logError = () => {
+    if (chrome.runtime.lastError) console.warn('[DaQueue] menu', chrome.runtime.lastError.message);
+  };
   chrome.contextMenus.removeAll(() => {
-    chrome.contextMenus.create({ id: 'daq-add-link', title: 'Add to DaQueue', ...link });
-    chrome.contextMenus.create({ id: 'daq-next-link', title: 'Play next in DaQueue', ...link });
-    chrome.contextMenus.create({ id: 'daq-add-page', title: 'Add this video to DaQueue', ...page });
-    chrome.contextMenus.create({ id: 'daq-next-page', title: 'Play this video next in DaQueue', ...page });
+    logError();
+    chrome.contextMenus.create({ id: 'daq-add-link', title: 'Add to DaQueue', ...link }, logError);
+    chrome.contextMenus.create({ id: 'daq-next-link', title: 'Play next in DaQueue', ...link }, logError);
+    chrome.contextMenus.create({ id: 'daq-add-page', title: 'Add this video to DaQueue', ...page }, logError);
+    chrome.contextMenus.create({ id: 'daq-next-page', title: 'Play this video next in DaQueue', ...page }, logError);
   });
+  setSettings({}).catch((err) => console.warn('[DaQueue] settings init', err));
 });
 
 function notifyTab(tabId, text) {
-  if (tabId != null) chrome.tabs.sendMessage(tabId, { type: 'toast', text }).catch(() => {});
+  if (tabId != null && tabId >= 0) chrome.tabs.sendMessage(tabId, { type: 'toast', text }).catch(() => {});
 }
 
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
-  const menuId = String(info.menuItemId);
-  const url = menuId.endsWith('-link') ? info.linkUrl : info.pageUrl;
-  const id = parseVideoId(url);
-  if (!id) return;
-  const res = await addVideo(!!tab?.incognito, id, {}, menuId.startsWith('daq-next'));
-  notifyTab(tab?.id, addResultText(res));
+  try {
+    const menuId = String(info.menuItemId);
+    const url = menuId.endsWith('-link') ? info.linkUrl : info.pageUrl;
+    const id = parseVideoId(url);
+    if (!id) return;
+    const res = await addVideo(!!tab?.incognito, id, {}, menuId.startsWith('daq-next'));
+    notifyTab(tab?.id, addResultText(res));
+  } catch (err) {
+    console.warn('[DaQueue]', err);
+    notifyTab(tab?.id, 'Could not add video');
+  }
 });
 
 // ---- Keyboard shortcut ----
 chrome.commands.onCommand.addListener(async (command, tab) => {
   if (command !== 'play-next') return;
-  tab ??= (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0];
-  if (!tab) return;
-  if (tab.url?.startsWith(`${YT_ORIGIN}/`)) {
-    try {
-      await chrome.tabs.sendMessage(tab.id, { type: 'playNext' });
-      return;
-    } catch {
-      // No content script in tab (e.g. not reloaded after install) — fall through.
+  try {
+    tab ??= (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0];
+    if (!tab || tab.id == null) return;
+    if (tab.url?.startsWith(`${YT_ORIGIN}/`)) {
+      try {
+        // The content script answers {ok:true}; anything else means it isn't there.
+        const ack = await chrome.tabs.sendMessage(tab.id, { type: 'playNext' });
+        if (ack?.ok) return;
+      } catch {
+        // No content script in tab (e.g. not reloaded after install) — fall through.
+      }
     }
+    const item = await handlers.next(null, !!tab.incognito);
+    if (item?.id) await chrome.tabs.create({ windowId: tab.windowId, url: `${YT_ORIGIN}/watch?v=${item.id}` });
+  } catch (err) {
+    console.warn('[DaQueue] play-next', err);
   }
-  const item = await handlers.next(null, tab.incognito);
-  if (item) chrome.tabs.create({ windowId: tab.windowId, url: `${YT_ORIGIN}/watch?v=${item.id}` });
 });

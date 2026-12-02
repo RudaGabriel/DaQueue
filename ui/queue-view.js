@@ -51,12 +51,17 @@
 
   let toastEl;
   let toastTimer;
+  // In fullscreen only the fullscreen element's subtree is rendered, so the toast
+  // has to live inside it to be seen.
+  function toastHost() {
+    const fs = document.fullscreenElement;
+    return fs && !(fs instanceof HTMLMediaElement) ? fs : document.body || document.documentElement;
+  }
   function toast(text) {
-    if (!toastEl) {
-      toastEl = el('div', { class: 'daq-toast', role: 'status' });
-      document.body.append(toastEl);
-    }
-    toastEl.textContent = text;
+    if (!toastEl) toastEl = el('div', { class: 'daq-toast', role: 'status' });
+    const host = toastHost();
+    if (toastEl.parentNode !== host) host.append(toastEl);
+    toastEl.textContent = String(text ?? '');
     toastEl.classList.add('daq-show');
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => toastEl.classList.remove('daq-show'), 2500);
@@ -159,11 +164,22 @@
     }
 
     // Thumbnail hue → CSS vars; the stylesheet picks lightness per theme.
+    const TINT_CACHE_MAX = 300;
     const tintCache = new Map();
     function applyTint(node, id) {
-      if (!tintCache.has(id)) tintCache.set(id, Promise.resolve(send({ type: 'color', id })));
+      if (!tintCache.has(id)) {
+        if (tintCache.size >= TINT_CACHE_MAX) tintCache.delete(tintCache.keys().next().value);
+        const job = Promise.resolve()
+          .then(() => send({ type: 'color', id }))
+          .catch(() => null);
+        tintCache.set(id, job);
+        // Failures (worker asleep, network) aren't remembered: the next render retries.
+        job.then((c) => {
+          if ((!c || c.error) && tintCache.get(id) === job) tintCache.delete(id);
+        });
+      }
       tintCache.get(id).then((c) => {
-        if (!c || c.error) return;
+        if (!c || c.error || !Number.isFinite(c.h) || !Number.isFinite(c.s)) return;
         node.style.setProperty('--daq-h', String(c.h));
         node.style.setProperty('--daq-s', String(c.s));
         node.classList.add('daq-tinted');
@@ -224,8 +240,21 @@
       // Mouse can grab anywhere on the card; touch/pen only via the grip so the list still scrolls.
       if (e.pointerType !== 'mouse' && !e.target.closest('.daq-grip')) return;
       if (e.pointerType === 'mouse') e.preventDefault(); // no text selection while dragging
-      drag = { li, pointerId: e.pointerId, startY: e.clientY, y: e.clientY, startScroll: listEl.scrollTop, active: false };
-      li.setPointerCapture(e.pointerId);
+      drag = {
+        li,
+        pointerId: e.pointerId,
+        startY: e.clientY,
+        y: e.clientY,
+        startScroll: listEl.scrollTop,
+        active: false,
+        // Queue order when the drag began: the drop only applies if it's unchanged.
+        snapshot: queue.map((v) => v.id).join('\n'),
+      };
+      try {
+        li.setPointerCapture(e.pointerId);
+      } catch {
+        /* pointer already gone */
+      }
     }
 
     function onPointerMove(e) {
@@ -314,17 +343,28 @@
       drag.raf = requestAnimationFrame(autoScroll);
     }
 
+    function releaseCapture(d) {
+      try {
+        if (d.li.hasPointerCapture?.(d.pointerId)) d.li.releasePointerCapture(d.pointerId);
+      } catch {
+        /* already released */
+      }
+    }
+
+    // Idempotent: pointerup, pointercancel, lostpointercapture, blur and Escape can
+    // all arrive for the same drag; only the first one counts.
     function endDrag(cancel) {
-      if (!drag) return;
+      if (!drag || drag.settling) return;
       const d = drag;
-      if (d.li.hasPointerCapture?.(d.pointerId)) d.li.releasePointerCapture(d.pointerId);
       if (!d.active) {
         drag = null; // plain click — let the click handler play the item
+        releaseCapture(d);
         if (renderPending) render();
         return;
       }
+      d.settling = true; // before releasing: lostpointercapture may re-enter endDrag
+      releaseCapture(d);
       cancelAnimationFrame(d.raf);
-      d.settling = true;
       suppressClick = true;
       setTimeout(() => (suppressClick = false), 0);
 
@@ -349,10 +389,12 @@
         root.classList.remove('daq-sorting');
         drag = null;
         // Skip if the queue changed underneath us mid-drag (indices would be stale).
-        if (to !== from && queue[from]?.id === d.li.dataset.id) {
+        // The id goes along so the background can verify it moves the right item.
+        const unchanged = queue.map((v) => v.id).join('\n') === d.snapshot;
+        if (to !== from && unchanged && queue[from]?.id === d.li.dataset.id) {
           const [moved] = queue.splice(from, 1);
           queue.splice(to, 0, moved);
-          send({ type: 'move', from, to });
+          send({ type: 'move', id: moved.id, from, to });
         }
         render();
         void listEl.offsetHeight; // flush styles before re-enabling transitions
@@ -369,8 +411,12 @@
     });
     listEl.addEventListener('pointerdown', onPointerDown);
     listEl.addEventListener('pointermove', onPointerMove);
-    listEl.addEventListener('pointerup', () => endDrag(false));
+    listEl.addEventListener('pointerup', (e) => drag && e.pointerId === drag.pointerId && endDrag(false));
     listEl.addEventListener('pointercancel', () => endDrag(true));
+    // A lost pointerup (alt-tab, context menu, capture stolen) must not leave the
+    // list stuck in drag mode with renders deferred forever.
+    listEl.addEventListener('lostpointercapture', () => endDrag(true));
+    window.addEventListener('blur', () => endDrag(true));
     document.addEventListener(
       'keydown',
       (e) => {

@@ -1,5 +1,23 @@
 # Changelog
 
+## 2.0.2
+
+### Fixed
+- **Queue no longer drains on repeated input.** Holding Shift+N, or double-clicking the player's next button, the panel's or the popup's **Play next**, used to take several videos off the queue and play only the last one. Now one action plays exactly one video.
+- **Your own navigation wins.** The 3-second "SPA navigation failed" fallback could pull you back to the queued video after you had clicked another one. It now only fires if nothing navigated at all.
+- **After updating DaQueue**, already-open YouTube tabs no longer hijack the next button, Shift+N and media keys (which stopped working until a reload); they hand control back to YouTube and say "reload this tab".
+- **Auto-advance and ads:** the end of a pre-roll or mid-roll ad no longer advances the queue, and a post-roll ad no longer cancels the advance. Seeking to the end with loop on, or on a live stream, no longer advances.
+- **Settings changed at the same time** (panel and popup) are no longer lost.
+- **Reordering** while another tab changes the queue no longer moves the wrong video.
+- **Segment skipping:** no more repeated skips/notices while a skip's seek lands; seeking into a segment yourself is always respected; **Undo** works with overlapping segments; SponsorBlock lookups time out and retry after network trouble; markers aren't drawn on ads; skipping and Jump ahead step aside even when the SponsorBlock extension loads late; the "most replayed" data is retried a few more times.
+- Toasts are visible in fullscreen.
+- Drag-to-reorder can no longer get stuck (alt-tab or a context menu mid-drag), and touch drags on the grip no longer cancel.
+- Context menus are always created on install, even if saving the default settings fails.
+
+### Changed
+- Network requests (video info, thumbnail colour, SponsorBlock) time out after 8 seconds.
+- Stored queue and settings are validated on read; malformed values fall back to defaults.
+
 ## 2.0.1
 
 ### Fixed
