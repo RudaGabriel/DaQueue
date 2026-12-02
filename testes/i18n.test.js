@@ -89,6 +89,11 @@ test('toda chave do dicionário é usada no código', () => {
   for (const chave of Object.keys(PT)) {
     // Chaves de categoria são montadas a partir do id (categoria.<id>.rotulo/desc).
     const dinamica = /^categoria\.[\w]+\.(rotulo|desc)$/.test(chave);
+    // Chaves de duração são usadas por formatarDuracao(), no próprio ui/i18n.js.
+    if (/^tempo\./.test(chave)) {
+      assert.ok(String(I18N.formatarDuracao).includes(`'${chave}'`), `chave sem uso no código: ${chave}`);
+      continue;
+    }
     const usada = dinamica || codigo.includes(`'${chave}'`) || codigo.includes(`"${chave}"`);
     assert.ok(usada, `chave sem uso no código: ${chave}`);
   }
@@ -116,4 +121,24 @@ test('toda categoria de segmento tem rótulo e descrição nos dois idiomas', ()
     }
   }
   assert.ok(Object.prototype.hasOwnProperty.call(PT, `categoria.${SK.HIGHLIGHT.id}.rotulo`), 'falta o rótulo do destaque');
+});
+
+test('formatarDuracao escreve durações legíveis nos dois idiomas', () => {
+  const pt = I18N.criarTradutor('pt-BR');
+  const en = I18N.criarTradutor('en-US');
+  const casos = [
+    [0, '0 s', '0s'],
+    [7.4, '7 s', '7s'],
+    [59.6, '1 min', '1m'],
+    [72, '1 min 12 s', '1m 12s'],
+    [3600, '1 h 0 min', '1h 0m'],
+    [7500, '2 h 5 min', '2h 5m'],
+    [-5, '0 s', '0s'],
+    [NaN, '0 s', '0s'],
+    [Infinity, '0 s', '0s'],
+  ];
+  for (const [segundos, esperadoPt, esperadoEn] of casos) {
+    assert.equal(I18N.formatarDuracao(segundos, pt), esperadoPt, `pt ${segundos}`);
+    assert.equal(I18N.formatarDuracao(segundos, en), esperadoEn, `en ${segundos}`);
+  }
 });

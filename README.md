@@ -38,11 +38,11 @@ A fila nativa do YouTube desaparece quando você fecha a guia e existe apenas no
 
 ![Botões Adicionar à fila e Tocar a seguir em uma miniatura](docs/screenshots/thumbnail-buttons.png)
 
-**Pulo de trechos (v2):** os patrocínios são pulados com um aviso de **Desfazer**, os trechos são marcados na barra de progresso e o botão **Avançar** leva você ao destaque do vídeo. Escolha o que pular na aba **Pular** (em inglês, *Skipping*) do popup:
+**Pulo de trechos (v2):** os patrocínios são pulados e um cartão mostra a categoria, o tempo economizado e o botão **Desfazer**; os trechos são marcados na barra de progresso e o botão **Avançar** leva você ao destaque do vídeo. Escolha o que pular na aba **Pular** (em inglês, *Skipping*) do popup:
 
 | No player | Configurações de pulo |
 |---|---|
-| ![Aviso de autopromoção pulada, marcas coloridas de trechos na barra de progresso e um botão Ir para o destaque](docs/screenshots/segment-skip.png) | ![Aba Pular do popup com Auto, Botão e Ignorar para cada categoria](docs/screenshots/skip-settings.png) |
+| ![Cartão Trecho pulado com a categoria Patrocínio, o tempo economizado e os botões Desfazer e Fechar; marcas coloridas de trechos na barra de progresso e os botões Ir para o destaque e Pular lembrete de interação](docs/screenshots/segment-skip.png) | ![Aba Pular do popup com Auto, Botão e Ignorar para cada categoria](docs/screenshots/skip-settings.png) |
 
 **Opções da fila (v2.2):** contagem antes de avançar, repetição da fila, posição dos novos vídeos, embaralhar, exportar e importar:
 
@@ -61,7 +61,7 @@ A fila nativa do YouTube desaparece quando você fecha a guia e existe apenas no
 - **Persistente.** A fila é salva localmente e sobrevive às reinicializações até que você reproduza, remova ou limpe os vídeos.
 - **Compatível com a navegação anônima.** Se você permitir a extensão em janelas anônimas, elas terão uma fila própria e separada, mantida apenas na memória e descartada quando a última janela anônima for fechada.
 - **Destaques com a cor da miniatura.** Ao passar o mouse sobre um vídeo da fila, ele é destacado com a cor predominante da miniatura, como o YouTube faz.
-- **Pulo de patrocínios e de trechos** *(novidade da v2)*. Os trechos de patrocínio são pulados automaticamente, com a opção **Desfazer**. Introduções, telas finais, lembretes de "curta e inscreva-se" e autopromoção ganham um botão **Pular**. Marcas coloridas na barra de progresso mostram onde cada trecho está. Cada categoria pode ser configurada como Auto, Botão ou Ignorar.
+- **Pulo de patrocínios e de trechos** *(novidade da v2)*. Os trechos de patrocínio são pulados automaticamente, e um cartão no player informa a categoria e o tempo economizado, com a opção **Desfazer**. A aba **Pular** do popup mostra o total economizado até agora. Introduções, telas finais, lembretes de "curta e inscreva-se" e autopromoção ganham um botão **Pular**. Marcas coloridas na barra de progresso mostram onde cada trecho está. Cada categoria pode ser configurada como Auto, Botão ou Ignorar.
 - **Inglês e português** *(novidade da v2.1)*. A interface acompanha o idioma do navegador: português para qualquer variante (Brasil, Portugal etc.) e inglês para todos os demais.
 - **Opções da fila** *(novidade da v2.2)*. Na aba **Opções** do popup: contagem de 3 ou 5 segundos antes de avançar (com **Tocar agora** e **Cancelar** sobre o player), **Repetir a fila** (o vídeo tocado volta ao fim), onde entram os novos vídeos (no fim ou no início), ligar ou desligar o controle do "próximo" do YouTube e os botões nas miniaturas, além de **Embaralhar**, **Exportar** e **Importar** a fila (arquivo JSON).
 - **"A seguir" retrátil** *(novidade da v2.2)*. Minimize a lista com um clique no cabeçalho **A seguir**; o próximo vídeo continua indicado e o estado fica salvo. Os botões de ação ficam sempre numa linha só, ocupando toda a largura, e, em espaços estreitos, mostram apenas os ícones.
@@ -102,6 +102,7 @@ Os nomes dos botões abaixo aparecem em português quando o navegador está em p
 | Assistir a um trecho mesmo assim | Vá você mesmo até ele na barra de progresso: o ProQueue não pula um trecho que você escolheu assistir |
 | Ir para a melhor parte | Botão **Ir para o destaque** / **Avançar** no player (aparece junto com os controles) |
 | Mudar o que é pulado | Popup da barra de ferramentas → aba **Pular** |
+| Ver quanto tempo você economizou | O cartão de cada pulo mostra o tempo daquele trecho e o total no vídeo; a aba **Pular** do popup mostra o total acumulado |
 | Minimizar ou restaurar a lista | Clique no cabeçalho **A seguir (N)** no painel ou no popup |
 | Esperar alguns segundos antes do próximo vídeo | Aba **Opções** → **Contagem antes de avançar**. No fim do vídeo, use **Tocar agora** ou **Cancelar**. |
 | Embaralhar, exportar ou importar a fila | Aba **Opções** → **Embaralhar**, **Exportar** ou **Importar**. A importação abre o popup numa guia própria para você escolher o arquivo. |

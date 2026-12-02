@@ -12,7 +12,7 @@
 
   const SK = window.ProQueueSkip;
   const { el, icon } = window.ProQueueUI;
-  const { t } = window.ProQueueI18n;
+  const { t, duracao } = window.ProQueueI18n;
 
   const ID_RE = /^[\w-]{11}$/;
   const SEL = {
@@ -30,7 +30,7 @@
   };
   const STALE_TOLERANCE = 3; // s — segmentos enviados para um corte diferente do vídeo são ignorados
   const END_GUARD = 0.25; // s — não disparar novamente logo no fim de um trecho
-  const NOTICE_MS = 5000;
+  const NOTICE_MS = 6000;
   const JUMP_MIN_AHEAD = 10; // s — os alvos do Jump ahead devem estar pelo menos esta distância à frente
   const SEEK_WINDOW_MS = 1500; // por quanto tempo uma busca que emitimos ainda pode estar "em andamento"
   const SEEK_TOLERANCE = 1.0; // s — |currentTime - target| para que um `seeking` seja considerado nosso
@@ -120,6 +120,10 @@
       jumpBtn = el('button', { class: 'pq-skip-btn pq-jump-btn', type: 'button' });
       actionsEl = el('div', { class: 'pq-player-actions' }, [jumpBtn, skipBtn]);
       noticeEl = el('div', { class: 'pq-skip-notice', role: 'status' });
+      noticeEl.addEventListener('pointerenter', pausarAviso);
+      noticeEl.addEventListener('pointerleave', retomarAviso);
+      noticeEl.addEventListener('focusin', pausarAviso);
+      noticeEl.addEventListener('focusout', () => setTimeout(retomarAviso, 0));
       skipBtn.hidden = jumpBtn.hidden = noticeEl.hidden = true;
       // Impede que os cliques cheguem ao player (o que alternaria reprodução/pausa ou tela cheia).
       for (const node of [actionsEl, noticeEl]) {
@@ -169,29 +173,104 @@
     if (target) jumpBtn.replaceChildren(el('span', { text: target.label }), icon('fastForward'));
   }
 
+  // ---------- cartão "Trecho pulado" ----------
+  // Mostra a categoria (com a cor dela), o tempo economizado por este pulo (ou pela cadeia de
+  // pulos seguidos) e o total economizado no vídeo, com Desfazer e Fechar. Fecha sozinho após
+  // NOTICE_MS; o mouse sobre o cartão (ou o foco num botão dele) pausa a contagem.
+  let economizadoNoVideo = 0; // segundos pulados neste vídeo (desfeitos são descontados)
+  let restanteAviso = 0; // ms até o cartão fechar
+  let inicioAviso = 0; // performance.now() em que a contagem atual começou
+  let avisoPausado = false;
+
+  // Total acumulado (todas as sessões) fica no storage via service worker; desfazer desconta.
+  function registrarEconomia(segundos, trechos) {
+    if (!Number.isFinite(segundos) || segundos === 0) return;
+    send({ type: 'skipStats', seconds: segundos, count: trechos });
+  }
+
   function hideNotice() {
     clearTimeout(noticeTimer);
+    noticeTimer = null;
     skipChain = [];
+    avisoPausado = false;
     if (noticeEl) noticeEl.hidden = true;
   }
 
-  function showNotice(seg) {
-    if (!noticeEl) return;
-    const undo = el('button', { class: 'pq-skip-undo', type: 'button', text: t('skip.desfazer') });
-    undo.addEventListener('click', () => {
-      // Desfazer reverte toda a cadeia de pulos consecutivos, além de qualquer outro trecho pulável
-      // que também cubra o ponto para onde estamos voltando (trechos sobrepostos).
-      const chain = skipChain.length ? skipChain.slice() : [seg];
-      const target = chain[0].start;
-      for (const s of chain) allowed.add(s.uuid);
-      for (const s of skippable()) if (s.start <= target && target < s.end) allowed.add(s.uuid);
-      hideNotice();
-      seek(target);
-    });
-    noticeEl.replaceChildren(el('span', { text: t('skip.pulado', { categoria: labelOf(seg).toLowerCase() }) }), undo);
-    noticeEl.hidden = false;
+  function agendarFechamento(ms) {
     clearTimeout(noticeTimer);
-    noticeTimer = setTimeout(hideNotice, NOTICE_MS);
+    restanteAviso = Math.max(0, ms);
+    inicioAviso = performance.now();
+    noticeTimer = setTimeout(hideNotice, restanteAviso);
+  }
+
+  function pausarAviso() {
+    if (!noticeEl || noticeEl.hidden || avisoPausado) return;
+    avisoPausado = true;
+    clearTimeout(noticeTimer);
+    restanteAviso -= performance.now() - inicioAviso;
+    noticeEl.classList.add('pq-pausado');
+  }
+
+  function retomarAviso() {
+    if (!noticeEl || noticeEl.hidden || !avisoPausado) return;
+    // Continua pausado enquanto o mouse estiver sobre o cartão ou o foco estiver dentro dele.
+    if (noticeEl.matches(':hover') || noticeEl.contains(document.activeElement)) return;
+    avisoPausado = false;
+    noticeEl.classList.remove('pq-pausado');
+    agendarFechamento(Math.max(restanteAviso, 1200));
+  }
+
+  function desfazer() {
+    // Desfazer reverte toda a cadeia de pulos consecutivos, além de qualquer outro trecho pulável
+    // que também cubra o ponto para onde estamos voltando (trechos sobrepostos).
+    const chain = skipChain.slice();
+    if (!chain.length) return;
+    const target = chain[0].seg.start;
+    for (const item of chain) allowed.add(item.seg.uuid);
+    for (const s of skippable()) if (s.start <= target && target < s.end) allowed.add(s.uuid);
+    const devolvido = chain.reduce((soma, item) => soma + item.economia, 0);
+    economizadoNoVideo = Math.max(0, economizadoNoVideo - devolvido);
+    registrarEconomia(-devolvido, -chain.length);
+    hideNotice();
+    seek(target);
+  }
+
+  function showNotice() {
+    if (!noticeEl || !skipChain.length) return;
+    const chain = skipChain;
+    const economia = chain.reduce((soma, item) => soma + item.economia, 0);
+    const cores = [...new Set(chain.map((item) => SK.category(item.seg.category)?.color || '#888'))];
+    const rotulos = [...new Set(chain.map((item) => labelOf(item.seg)))];
+
+    const marcador = el('span', { class: 'pq-aviso-cor', 'aria-hidden': 'true' });
+    marcador.style.background = cores.length > 1 ? `linear-gradient(180deg, ${cores.join(', ')})` : cores[0];
+    const titulo = chain.length > 1 ? t('skip.cartaoVarios', { n: chain.length }) : t('skip.cartaoTitulo');
+    const detalhes = [t('skip.economizados', { tempo: duracao(economia) })];
+    if (economizadoNoVideo > economia + 0.5) detalhes.push(t('skip.noVideo', { tempo: duracao(economizadoNoVideo) }));
+
+    const desfazerBtn = el('button', { class: 'pq-skip-undo', type: 'button', text: t('skip.desfazer') });
+    desfazerBtn.addEventListener('click', desfazer);
+    const fecharBtn = el('button', { class: 'pq-aviso-fechar', type: 'button', title: t('skip.fechar'), 'aria-label': t('skip.fechar') }, icon('close'));
+    fecharBtn.addEventListener('click', hideNotice);
+
+    noticeEl.replaceChildren(
+      marcador,
+      el('div', { class: 'pq-aviso-texto' }, [
+        el('div', { class: 'pq-aviso-titulo', text: titulo }),
+        el('div', { class: 'pq-aviso-categoria', text: rotulos.join(', '), title: rotulos.join(', ') }),
+        el('div', { class: 'pq-aviso-detalhe', text: detalhes.join(' · ') }),
+      ]),
+      el('div', { class: 'pq-aviso-acoes' }, [desfazerBtn, fecharBtn]),
+      el('div', { class: 'pq-aviso-progresso', 'aria-hidden': 'true' })
+    );
+    noticeEl.style.setProperty('--pq-aviso-ms', `${NOTICE_MS}ms`);
+    noticeEl.classList.remove('pq-pausado');
+    avisoPausado = false;
+    // Reinicia a animação de entrada e a barra de tempo a cada novo pulo.
+    noticeEl.hidden = true;
+    void noticeEl.offsetWidth;
+    noticeEl.hidden = false;
+    agendarFechamento(NOTICE_MS);
   }
 
   // ---------- busca ----------
@@ -209,13 +288,19 @@
     if (!v) return;
     // Pular um trecho de encerramento (outro) diretamente até o fim deixa o avanço automático do ProQueue assumir.
     const target = isFinite(v.duration) ? Math.min(seg.end, v.duration) : seg.end;
+    // Economia real: do ponto atual até o destino (entrar no meio do trecho conta só o que faltava).
+    const economia = Math.max(0, target - v.currentTime);
     seek(target);
     // Até a busca ser concluída, o timeupdate ainda informa um tempo dentro do trecho: não pular duas vezes.
     pendingSkip = { target, until: performance.now() + SEEK_WINDOW_MS };
     if (!(noticeEl && !noticeEl.hidden)) skipChain = [];
-    if (!skipChain.includes(seg)) skipChain.push(seg);
+    if (!skipChain.some((item) => item.seg === seg)) {
+      skipChain.push({ seg, economia });
+      economizadoNoVideo += economia;
+      registrarEconomia(economia, 1);
+    }
     showSkip(null);
-    showNotice(seg);
+    showNotice();
   }
 
   // ---------- Jump ahead ----------
@@ -380,6 +465,7 @@
     showSkip(null);
     showJump(null);
     hideNotice(); // também zera a cadeia de pulos
+    economizadoNoVideo = 0;
     if (!id || !wanted()) return; // ambos os recursos desligados → nenhuma requisição ao SponsorBlock
     requestHeatmap(id);
     const result = await send({ type: 'segments', id });
