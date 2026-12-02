@@ -188,9 +188,22 @@ html[dark] .pq-scope {
 
 .pq-actions {
   display: flex;
-  flex-wrap: wrap; /* só quebra de linha em último caso (largura menor que três ícones) */
+  flex-wrap: nowrap; /* nunca quebra a linha: os botões se ajustam à largura disponível */
   gap: 6px;
   padding: 12px 12px 4px;
+}
+
+/* Os botões ocupam a linha inteira, sem sobra: crescem na proporção do próprio rótulo e
+   podem encolher (o rótulo é cortado com reticências antes de virar só ícone). */
+.pq-actions .pq-pill {
+  flex: 1 1 auto;
+  min-width: 0;
+  justify-content: center;
+}
+
+.pq-actions .pq-pill-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .pq-pill {
@@ -218,10 +231,10 @@ html[dark] .pq-scope {
    clique de 32px. O rótulo continua no DOM, oculto só visualmente, para leitores de tela. */
 @container pq-body (max-width: 360px) {
   .pq-actions .pq-pill {
-    width: 32px;
+    flex: 1 1 0; /* só ícones: larguras iguais, ocupando a linha inteira */
+    min-width: 32px;
     padding: 0;
     justify-content: center;
-    border-radius: 50%;
   }
 
   .pq-actions .pq-pill-label {
@@ -241,9 +254,8 @@ html[dark] .pq-scope {
 
   /* Confirmação: o botão ganha o rótulo "Limpar tudo?" para que a pergunta apareça. */
   .pq-actions .pq-clear.pq-confirm {
-    width: auto;
+    flex: 2 1 auto;
     padding: 0 10px 0 6px;
-    border-radius: 16px;
   }
 
   .pq-actions .pq-clear.pq-confirm .pq-pill-label {

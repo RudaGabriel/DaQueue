@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.2.1
+
+### Alterado
+- Os botões **Adicionar à fila**, **Tocar próximo** e **Limpar** agora ocupam toda a largura da linha, sem sobrar espaço, e nunca quebram a linha. Em larguras estreitas, mostram só os ícones, em larguras iguais.
+
 ## 2.2.0
 
 ### Adicionado

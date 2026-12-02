@@ -1,6 +1,6 @@
 {
   "name": "proqueue",
-  "version": "2.2.0",
+  "version": "2.2.1",
   "description": "Extensão do Chrome com fila de vídeos persistente e reordenável para o YouTube, com pulo de patrocínios e outros trechos.",
   "private": true,
   "license": "MIT",

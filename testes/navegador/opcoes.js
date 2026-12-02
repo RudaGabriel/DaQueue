@@ -187,19 +187,25 @@ async function esperar(fn, ms = 6000, passo = 100) {
     await yt.waitForTimeout(300);
 
     // ===== "A seguir" retrátil e botões compactos =====
+    // Numa linha só E ocupando a linha inteira (sem sobra à direita: no máximo 2 px).
     const linhaUnica = (pagina, seletor) =>
       pagina.evaluate((s) => {
-        const tops = [...document.querySelectorAll(`${s} .pq-actions > button`)].filter((b) => b.offsetParent).map((b) => b.offsetTop);
-        return tops.length >= 2 && new Set(tops).size === 1;
+        const linha = document.querySelector(`${s} .pq-actions`);
+        const botoes = [...linha.querySelectorAll(':scope > button')].filter((b) => b.offsetParent);
+        const tops = new Set(botoes.map((b) => b.offsetTop));
+        const estilo = getComputedStyle(linha);
+        const fimConteudo = linha.getBoundingClientRect().right - parseFloat(estilo.paddingRight);
+        const sobra = fimConteudo - botoes[botoes.length - 1].getBoundingClientRect().right;
+        return botoes.length >= 2 && tops.size === 1 && sobra <= 2;
       }, seletor);
-    conferir('painel: botões de ação numa linha só', await linhaUnica(yt, '#proqueue-panel'));
+    conferir('painel: botões de ação numa linha só, ocupando a largura toda', await linhaUnica(yt, '#proqueue-panel'));
     await abrirAba('queue');
-    conferir('popup: botões de ação numa linha só', await linhaUnica(pop, '.pq-popup'));
-    for (const largura of [340, 300]) {
+    conferir('popup: botões de ação numa linha só, ocupando a largura toda', await linhaUnica(pop, '.pq-popup'));
+    for (const largura of [380, 340, 300, 260]) {
       await pop.setViewportSize({ width: largura, height: 700 });
       await pop.addStyleTag({ content: 'body{width:auto !important}' });
       await pop.waitForTimeout(250);
-      conferir(`popup em ${largura} px: botões numa linha só (só ícones se preciso)`, await linhaUnica(pop, '.pq-popup'));
+      conferir(`popup em ${largura} px: botões numa linha só, ocupando a largura toda`, await linhaUnica(pop, '.pq-popup'));
     }
     await pop.setViewportSize({ width: 400, height: 700 });
 
