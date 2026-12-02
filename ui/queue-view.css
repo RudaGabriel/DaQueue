@@ -1,4 +1,4 @@
-/* Shared queue UI styles: used by the in-page panel and the toolbar popup. */
+/* Estilos compartilhados da fila: usados pelo painel na página e pelo popup da barra de ferramentas. */
 
 .daq-svg {
   width: 24px;
@@ -7,9 +7,9 @@
   flex: none;
 }
 
-/* ---------- Theme tokens ----------
-   YouTube sets html[dark] in dark mode (including "Use device theme" when the
-   OS is dark). Toggling it re-themes everything live, with no JS needed. */
+/* ---------- Tokens de tema ----------
+   O YouTube define html[dark] no modo escuro (inclusive com "Usar tema do dispositivo" quando o
+   SO estiver escuro). Alternar isso re-tematiza tudo em tempo real, sem necessidade de JS. */
 
 #daqueue-panel,
 .daq-toast,
@@ -23,8 +23,8 @@
   --daq-bg: #fff;
   --daq-switch-off: #909090;
   --daq-knob: #fff;
-  /* Thumbnail-tinted highlights: JS sets hue/sat per card, theme sets
-     saturation multiplier + lightness. Light = vivid, dark = muted. */
+  /* Destaques tingidos pela miniatura: o JS define matiz e saturação por cartão; o tema define
+     o multiplicador de saturação e a luminosidade. Claro = vívido, escuro = suave. */
   --daq-sat-k: 1.5;
   --daq-hover-l: 91%;
   --daq-active-l: 86%;
@@ -48,7 +48,7 @@ html[dark] .daq-scope {
   color-scheme: dark;
 }
 
-/* ---------- Queue panel ---------- */
+/* ---------- Painel da fila ---------- */
 
 #daqueue-panel {
   color-scheme: light;
@@ -123,7 +123,7 @@ html[dark] .daq-scope {
   display: none;
 }
 
-/* Auto-advance switch */
+/* Chave de avanço automático */
 .daq-toggle {
   display: inline-flex;
   align-items: center;
@@ -178,7 +178,7 @@ html[dark] .daq-scope {
   outline-offset: 4px;
 }
 
-/* Action pills */
+/* Pílulas de ação */
 .daq-actions {
   display: flex;
   flex-wrap: wrap;
@@ -221,7 +221,7 @@ html[dark] .daq-scope {
 
 /* List */
 .daq-list {
-  position: relative; /* offsetTop reference for drag math */
+  position: relative; /* referência de offsetTop para o cálculo do arrasto */
   list-style: none;
   margin: 0;
   padding: 0 0 8px;
@@ -251,14 +251,14 @@ html[dark] .daq-scope {
   background: var(--daq-chip);
 }
 
-/* YouTube-style: highlight takes the thumbnail's dominant hue */
+/* Estilo do YouTube: o destaque assume a matiz dominante da miniatura */
 .daq-item.daq-tinted:hover {
   background: hsl(var(--daq-h) calc(var(--daq-s) * var(--daq-sat-k) * 1%) var(--daq-hover-l));
 }
 
-/* ---- Drag to reorder ---- */
+/* ---- Arrastar para reordenar ---- */
 
-/* Grabbed card: follows the pointer (no transform transition), floats above siblings */
+/* Cartão agarrado: acompanha o ponteiro (sem transição de transform), fica acima dos irmãos */
 .daq-item.daq-lifted,
 .daq-item.daq-lifted:hover {
   position: relative;
@@ -277,7 +277,7 @@ html[dark] .daq-scope {
   background: hsl(var(--daq-h) calc(var(--daq-s) * var(--daq-sat-k) * 1%) var(--daq-hover-l));
 }
 
-/* On release: glide into the slot and drop the shadow */
+/* Ao soltar: desliza até o lugar e remove a sombra */
 .daq-item.daq-lifted.daq-settling {
   box-shadow: none;
   opacity: 1;
@@ -287,7 +287,7 @@ html[dark] .daq-scope {
     opacity 0.2s;
 }
 
-/* While sorting, keep index numbers visible (they renumber live) instead of the grip */
+/* Durante a ordenação, mantém os números de índice visíveis (eles são renumerados em tempo real) no lugar da alça */
 .daq-sorting .daq-item:hover .daq-index {
   display: inline;
 }
@@ -301,7 +301,7 @@ html[dark] .daq-scope {
   font-weight: 500;
 }
 
-/* While sorting, siblings don't show hover highlight */
+/* Durante a ordenação, os irmãos não exibem destaque ao passar o mouse */
 .daq-sorting .daq-item:not(.daq-lifted):hover {
   background: transparent;
 }
@@ -315,7 +315,7 @@ html[dark] .daq-scope {
   visibility: hidden;
 }
 
-/* Used for one frame after a drop to snap transforms away without animating */
+/* Usado por um quadro após a soltura para remover os transforms sem animação */
 .daq-no-anim .daq-item {
   transition: none !important;
 }
@@ -327,7 +327,7 @@ html[dark] .daq-scope {
   }
 }
 
-/* Index number; swaps to a drag grip on hover like YouTube's playlist panel */
+/* Número de índice; troca para uma alça de arrasto ao passar o mouse, como no painel de playlist do YouTube */
 .daq-grip {
   width: 24px;
   display: flex;
@@ -335,8 +335,8 @@ html[dark] .daq-scope {
   color: var(--daq-text-2);
   flex: none;
   cursor: grab;
-  /* Touch/pen drags start on the grip: without this the browser claims the gesture
-     for scrolling and fires pointercancel mid-drag. */
+  /* Arrastos por toque ou caneta começam na alça: sem isso o navegador assume o gesto
+     para rolagem e dispara pointercancel no meio do arrasto. */
   touch-action: none;
 }
 
@@ -400,7 +400,7 @@ html[dark] .daq-scope {
   opacity: 1;
 }
 
-/* Section labels ("Now playing" / "Up next") */
+/* Rótulos de seção ("Tocando agora" / "A seguir") */
 .daq-section {
   padding: 12px 16px 6px;
   font-size: 12px;
@@ -409,7 +409,7 @@ html[dark] .daq-scope {
   color: var(--daq-text-2);
 }
 
-/* Now playing row: not part of the queue, so no drag/click affordances */
+/* Linha do vídeo em reprodução: não faz parte da fila, então não tem recursos de arrastar ou clicar */
 .daq-now {
   padding-bottom: 4px;
 }
@@ -429,7 +429,7 @@ html[dark] .daq-scope {
   color: var(--daq-text);
 }
 
-/* Animated "playing" bars; freeze when the video is paused */
+/* Barras animadas de "reproduzindo"; congelam quando o vídeo está pausado */
 .daq-eq {
   display: flex;
   align-items: flex-end;
@@ -477,7 +477,7 @@ html[dark] .daq-scope {
   color: var(--daq-text-2);
 }
 
-/* ---------- Toast (inverted theme, like YouTube's) ---------- */
+/* ---------- Toast (tema invertido, como o do YouTube) ---------- */
 
 .daq-toast {
   position: fixed;
@@ -502,7 +502,7 @@ html[dark] .daq-scope {
   transform: none;
 }
 
-/* ---------- Now-playing mini controls (popup) ---------- */
+/* ---------- Mini controles de reprodução atual (popup) ---------- */
 
 .daq-ctrls {
   display: flex;
@@ -529,7 +529,7 @@ html[dark] .daq-scope {
   background: transparent;
 }
 
-/* ---------- Popup mode: fills the popup, always expanded ---------- */
+/* ---------- Modo popup: ocupa todo o popup, sempre expandido ---------- */
 
 #daqueue-panel.daq-popup {
   border: 0;

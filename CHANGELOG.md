@@ -1,68 +1,78 @@
 # Changelog
 
+## 2.1.1
+
+### Corrigido
+- **Buscar para dentro de um trecho volta a impedir o pulo**, como prometido: antes, ao arrastar a barra para dentro de um patrocínio, ele era pulado mesmo assim, porque o navegador avisa a nova posição (`timeupdate`) antes de avisar que a busca terminou (`seeked`). A decisão agora é tomada no início da busca (`seeking`).
+- Com o pulo de trechos desligado na chave geral, a marca do destaque continua na barra de progresso enquanto o **Avançar** estiver ligado (os dois recursos são independentes, como mostra a aba Pular do popup).
+
+### Alterado
+- Repositório inteiro em português do Brasil: comentários do código, README e CHANGELOG. A interface continua bilíngue.
+- Novo teste de navegador do pulo de trechos (`testes/navegador/pular.js`), com um vídeo que toca de verdade: pulo automático, botão Pular, Desfazer, busca do usuário, anúncios, trechos de outra versão do vídeo, Avançar (destaque e mais repetidos), extensão SponsorBlock presente e todas as opções da aba Pular do popup.
+
 ## 2.1.0
 
-### Added
-- **English and Portuguese.** The whole interface (queue panel, popup, thumbnail buttons, skip buttons and notices, right-click menus, messages) follows your browser's language: Portuguese for any Portuguese variant, English otherwise. The extension's description in `chrome://extensions` is translated too.
-- YouTube's own "Add to queue" menu item is also taken over when YouTube is in Portuguese ("Adicionar à fila"), even where its data can't be read.
-- Automated checks for contributors: `npm run qualidade` runs ESLint, the project checks, the translation tests and an end-to-end browser test in both languages.
+### Adicionado
+- **Inglês e português.** Toda a interface (painel da fila, popup, botões das miniaturas, botões e avisos de pulo, menus de contexto e mensagens) acompanha o idioma do navegador: português para qualquer variante e inglês para os demais. A descrição da extensão em `chrome://extensions` também está traduzida.
+- A opção "Adicionar à fila" do próprio YouTube também passa a ser assumida quando o YouTube está em português, mesmo nos casos em que seus dados não podem ser lidos.
+- Verificações automáticas para quem contribui: `npm run qualidade` executa o ESLint, as verificações do projeto, os testes de tradução e um teste de ponta a ponta no navegador nos dois idiomas.
 
-### Fixed
-- With the SponsorBlock extension installed, **Jump ahead** keeps working again, as documented (only skipping and progress-bar marks step aside). 2.0.2 had hidden it too.
-- Right-click menus are recreated at browser startup, so they follow a change of browser language.
+### Corrigido
+- Com a extensão SponsorBlock instalada, o **Avançar** (*Jump ahead*) volta a funcionar, como está documentado (apenas o pulo de trechos e as marcas na barra de progresso se retiram). A versão 2.0.2 também o havia ocultado.
+- Os menus de contexto são recriados na inicialização do navegador e, assim, acompanham uma mudança do idioma do navegador.
 
 ## 2.0.2
 
-### Fixed
-- **Queue no longer drains on repeated input.** Holding Shift+N, or double-clicking the player's next button, the panel's or the popup's **Play next**, used to take several videos off the queue and play only the last one. Now one action plays exactly one video.
-- **Your own navigation wins.** The 3-second "SPA navigation failed" fallback could pull you back to the queued video after you had clicked another one. It now only fires if nothing navigated at all.
-- **After updating DaQueue**, already-open YouTube tabs no longer hijack the next button, Shift+N and media keys (which stopped working until a reload); they hand control back to YouTube and say "reload this tab".
-- **Auto-advance and ads:** the end of a pre-roll or mid-roll ad no longer advances the queue, and a post-roll ad no longer cancels the advance. Seeking to the end with loop on, or on a live stream, no longer advances.
-- **Settings changed at the same time** (panel and popup) are no longer lost.
-- **Reordering** while another tab changes the queue no longer moves the wrong video.
-- **Segment skipping:** no more repeated skips/notices while a skip's seek lands; seeking into a segment yourself is always respected; **Undo** works with overlapping segments; SponsorBlock lookups time out and retry after network trouble; markers aren't drawn on ads; skipping and Jump ahead step aside even when the SponsorBlock extension loads late; the "most replayed" data is retried a few more times.
-- Toasts are visible in fullscreen.
-- Drag-to-reorder can no longer get stuck (alt-tab or a context menu mid-drag), and touch drags on the grip no longer cancel.
-- Context menus are always created on install, even if saving the default settings fails.
+### Corrigido
+- **A fila não se esvazia mais com entradas repetidas.** Manter pressionado o `Shift+N` ou clicar duas vezes no botão de próximo do player, no **Tocar próximo** do painel ou no do popup retirava vários vídeos da fila e reproduzia apenas o último. Agora cada ação reproduz exatamente um vídeo.
+- **A sua própria navegação prevalece.** A alternativa de 3 segundos ("SPA navigation failed", falha na navegação da página) podia levar você de volta ao vídeo da fila depois de você ter clicado em outro. Agora ela só é acionada se nada tiver navegado.
+- **Após atualizar o DaQueue**, as guias do YouTube que já estavam abertas não assumem mais indevidamente o botão de próximo, o `Shift+N` e as teclas de mídia (que deixavam de funcionar até a página ser recarregada). Elas devolvem o controle ao YouTube e exibem "Recarregue esta guia".
+- **Avanço automático e anúncios:** o fim de um anúncio no início ou no meio do vídeo não avança mais a fila, e um anúncio no final não cancela mais o avanço. Ir até o final com a repetição ativada, ou em uma transmissão ao vivo, também não avança mais.
+- **Configurações alteradas ao mesmo tempo** (no painel e no popup) não se perdem mais.
+- **Reordenar** enquanto outra guia altera a fila não move mais o vídeo errado.
+- **Pulo de trechos:** sem pulos e avisos repetidos enquanto a busca de um pulo se conclui; ir você mesmo até um trecho é sempre respeitado; o **Desfazer** funciona com trechos sobrepostos; as consultas ao SponsorBlock têm limite de tempo e são repetidas após problemas de rede; as marcas não são desenhadas sobre os anúncios; o pulo de trechos e o **Avançar** se retiram mesmo quando a extensão SponsorBlock é carregada tardiamente; os dados de "mais reprisados" são consultados mais algumas vezes.
+- Os avisos ficam visíveis em tela cheia.
+- O arrasto para reordenar não pode mais travar (alt-tab ou menu de contexto durante o arrasto), e os arrastos por toque na alça não são mais cancelados.
+- Os menus de contexto são sempre criados na instalação, mesmo que o salvamento das configurações padrão falhe.
 
-### Changed
-- Network requests (video info, thumbnail colour, SponsorBlock) time out after 8 seconds.
-- Stored queue and settings are validated on read; malformed values fall back to defaults.
+### Alterado
+- As requisições de rede (informações do vídeo, cor da miniatura, SponsorBlock) expiram após 8 segundos.
+- A fila e as configurações armazenadas são validadas na leitura; valores malformados voltam aos padrões.
 
 ## 2.0.1
 
-### Fixed
-- In fullscreen, the **Jump ahead** / **Skip** buttons overlapped YouTube's like, dislike, comment and share row. They (and the "Skipped" notice) now sit above YouTube's own bottom-corner overlays, whatever is showing.
+### Corrigido
+- Em tela cheia, os botões **Avançar** / **Pular** sobrepunham a linha de curtir, não curtir, comentar e compartilhar do YouTube. Agora eles (e o aviso "Pulado") ficam acima das sobreposições do próprio YouTube nos cantos inferiores, seja qual for o conteúdo exibido.
 
-### Changed
-- Popup tabs restyled like YouTube's channel tabs: text tabs with an underline that slides to the selected one.
-- Switching between **Queue** and **Skipping** slides and cross-fades, and the popup height animates smoothly between the two.
-- The popup sizes to its content (compact when the queue is empty), up to 580px; past that only the queue list scrolls.
-- No more width jitter when switching tabs: the scrollbar's space is always reserved.
-- The Skipping tab is tighter and fits without scrolling; long descriptions are shortened, with the full text on hover.
-- The popup reopens on the tab you used last.
+### Alterado
+- As abas do popup foram redesenhadas no estilo das abas de canal do YouTube: abas de texto com um sublinhado que desliza até a aba selecionada.
+- A troca entre **Fila** e **Pular** desliza e faz uma transição suave, e a altura do popup se anima com fluidez entre as duas.
+- O popup se ajusta ao conteúdo (compacto quando a fila está vazia), até 580 px; acima disso, apenas a lista da fila rola.
+- Sem oscilação de largura ao trocar de aba: o espaço da barra de rolagem fica sempre reservado.
+- A aba Pular ficou mais compacta e cabe sem rolagem; as descrições longas foram encurtadas, com o texto completo ao passar o mouse.
+- O popup volta a abrir na última aba usada.
 
 ## 2.0.0
 
-### Added
-- **Sponsor and segment skipping** using [SponsorBlock](https://sponsor.ajay.app) data.
-  - Sponsor reads auto-skip by default, with an Undo notice on the player.
-  - Self-promotion, interaction reminders, intros, outros and previews show a **Skip** button.
-  - Filler and non-music sections are off by default.
-  - Each category can be set to Auto, Button or Off in the new **Skipping** tab of the popup.
-  - Coloured segment marks on the progress bar.
-  - Seeking into a segment yourself means it won't be skipped.
-  - Segments recorded against a different version of a video (duration mismatch over 3s) are ignored.
-  - Skipping is disabled automatically when the SponsorBlock extension is installed.
-- **Jump ahead**: a player button that jumps to the SponsorBlock highlight, or to the next "most replayed" peak from YouTube's heatmap.
-- Popup now has **Queue** and **Skipping** tabs.
+### Adicionado
+- **Pulo de patrocínios e de trechos** com dados do [SponsorBlock](https://sponsor.ajay.app).
+  - Os trechos de patrocínio são pulados automaticamente por padrão, com um aviso de **Desfazer** no player.
+  - Autopromoção, lembretes de interação, introduções, telas finais e prévias exibem um botão **Pular**.
+  - Trechos de enrolação e partes sem música ficam desativados por padrão.
+  - Cada categoria pode ser configurada como Auto, Botão ou Ignorar na nova aba **Pular** do popup.
+  - Marcas coloridas dos trechos na barra de progresso.
+  - Ir você mesmo até um trecho significa que ele não será pulado.
+  - Trechos registrados em uma versão diferente de um vídeo (duração diferente em mais de 3 s) são ignorados.
+  - O pulo de trechos é desativado automaticamente quando a extensão SponsorBlock está instalada.
+- **Avançar** (*Jump ahead*): um botão no player que leva ao destaque do SponsorBlock ou ao próximo pico de "mais reprisados" do mapa de calor do YouTube.
+- O popup agora tem as abas **Fila** e **Pular**.
 
-### Privacy
-- SponsorBlock lookups send only a 4-character hash prefix of the video ID, never the ID itself.
+### Privacidade
+- As consultas ao SponsorBlock enviam apenas um prefixo de 4 caracteres do hash do identificador do vídeo, nunca o identificador em si.
 
-### Changed
-- Skips seek through YouTube's own player API rather than the `<video>` element, which avoids playback stalls.
+### Alterado
+- Os pulos usam a API do próprio player do YouTube, em vez do elemento `<video>`, o que evita travamentos na reprodução.
 
 ## 1.0.0
 
-Initial release: persistent, reorderable YouTube queue with an in-page panel, toolbar popup, drag-to-reorder, auto-advance, and takeover of YouTube's Next button, `Shift+N`, media keys and native "Add to queue".
+Versão inicial: fila persistente e reordenável para o YouTube, com painel na página, popup da barra de ferramentas, arrasto para reordenar, avanço automático e controle do botão de próximo do YouTube, do `Shift+N`, das teclas de mídia e da opção nativa "Adicionar à fila".

@@ -1,12 +1,12 @@
-// Shared queue UI — used by the in-page YouTube panel (content script) and the
-// toolbar popup, so both look and behave identically.
-// Exposes window.DaQueueUI = { el, icon, toast, createQueueView }.
-// No innerHTML anywhere: YouTube enforces Trusted Types.
+// Interface compartilhada da fila — usada pelo painel na própria página do YouTube (content script) e pelo
+// popup da barra de ferramentas, para que ambos tenham aparência e comportamento idênticos.
+// Expõe window.DaQueueUI = { el, icon, toast, createQueueView }.
+// Não usa innerHTML em nenhum ponto: o YouTube aplica Trusted Types.
 (() => {
   'use strict';
   if (window.DaQueueUI) return;
 
-  // ---------- DOM helpers ----------
+  // ---------- auxiliares do DOM ----------
 
   function el(tag, props = {}, children = []) {
     const node = document.createElement(tag);
@@ -51,8 +51,8 @@
 
   let toastEl;
   let toastTimer;
-  // In fullscreen only the fullscreen element's subtree is rendered, so the toast
-  // has to live inside it to be seen.
+  // Em tela cheia, somente a subárvore do elemento em tela cheia é renderizada, então o toast
+  // precisa estar dentro dele para ser visto.
   function toastHost() {
     const fs = document.fullscreenElement;
     return fs && !(fs instanceof HTMLMediaElement) ? fs : document.body || document.documentElement;
@@ -67,17 +67,17 @@
     toastTimer = setTimeout(() => toastEl.classList.remove('daq-show'), 2500);
   }
 
-  // ---------- queue view ----------
+  // ---------- visualização da fila ----------
   //
-  // opts:
-  //   mode          'panel' (collapsible, in YouTube) | 'popup' (always expanded)
-  //   send(msg)     message the background; returns a promise
+  // opções:
+  //   mode          'panel' (recolhível, no YouTube) | 'popup' (sempre expandido)
+  //   send(msg)     envia a mensagem ao service worker; retorna uma promise
   //   onPlayItem(id), onPlayNext()
-  //   onAddCurrent()  optional — shows an "Add this video" pill (enabled when something is playing)
-  //   onTogglePlay()  optional — shows play/pause + next mini controls on the now-playing row
-  //   emptyExtra    optional element appended to the empty-state message
+  //   onAddCurrent()  opcional — exibe a pílula "Adicionar este vídeo" (habilitada quando algo está tocando)
+  //   onTogglePlay()  opcional — exibe os mini controles de reproduzir/pausar e próximo na linha do vídeo em reprodução
+  //   emptyExtra    elemento opcional anexado à mensagem de fila vazia
   //
-  // returns { el, setState({ queue, settings }), setNowPlaying(now | null), setPaused(bool) }
+  // retorna { el, setState({ queue, settings }), setNowPlaying(now | null), setPaused(bool) }
 
   function createQueueView(opts) {
     const { t } = window.DaQueueI18n;
@@ -91,7 +91,7 @@
     let paused = true;
     let clearTimer;
 
-    // ---- build ----
+    // ---- construção ----
 
     const subEl = el('div', { class: 'daq-sub' });
     const heading = el('div', { class: 'daq-heading' }, [el('div', { class: 'daq-title', text: 'DaQueue' }), subEl]);
@@ -128,7 +128,7 @@
     let playPauseBtn = null;
     let ctrlNextBtn = null;
 
-    // ---- behaviour ----
+    // ---- comportamento ----
 
     function updateSettings(patch) {
       settings = { ...settings, ...patch };
@@ -164,7 +164,7 @@
       }, 3000);
     }
 
-    // Thumbnail hue → CSS vars; the stylesheet picks lightness per theme.
+    // Matiz da miniatura → variáveis CSS; a folha de estilos define a luminosidade de cada tema.
     const TINT_CACHE_MAX = 300;
     const tintCache = new Map();
     function applyTint(node, id) {
@@ -174,7 +174,7 @@
           .then(() => send({ type: 'color', id }))
           .catch(() => null);
         tintCache.set(id, job);
-        // Failures (worker asleep, network) aren't remembered: the next render retries.
+        // Falhas (service worker inativo, rede) não são memorizadas: a próxima renderização tenta novamente.
         job.then((c) => {
           if ((!c || c.error) && tintCache.get(id) === job) tintCache.delete(id);
         });
@@ -187,9 +187,9 @@
       });
     }
 
-    // ---- list (keyed: nodes are reused, so reorders don't reload thumbnails) ----
+    // ---- lista (com chave: os nós são reutilizados, então reordenações não recarregam as miniaturas) ----
 
-    const itemNodes = new Map(); // video id -> <li>
+    const itemNodes = new Map(); // id do vídeo -> <li>
 
     function createItem(video) {
       const li = el('li', { class: 'daq-item', title: video.title }, [
@@ -216,17 +216,17 @@
       });
       const live = new Set(queue.map((v) => v.id));
       for (const id of itemNodes.keys()) if (!live.has(id)) itemNodes.delete(id);
-      // Move nodes into order; anything stale ends up past the end and is dropped.
+      // Move os nós para a ordem correta; o que estiver obsoleto fica no fim e é descartado.
       nodes.forEach((li, i) => {
         if (listEl.children[i] !== li) listEl.insertBefore(li, listEl.children[i] || null);
       });
       while (listEl.children.length > nodes.length) listEl.lastElementChild.remove();
     }
 
-    // ---- drag to reorder (pointer events, animated) ----
-    // Native HTML5 DnD can't animate siblings, so: the grabbed card follows the pointer
-    // via transform, siblings slide out of the way with CSS transitions, and on release
-    // the card settles into its slot before the DOM is actually reordered.
+    // ---- arrastar para reordenar (pointer events, com animação) ----
+    // O DnD nativo do HTML5 não anima os irmãos; por isso, o cartão agarrado acompanha o ponteiro
+    // via transform, os irmãos saem do caminho com transições CSS e, ao soltar,
+    // o cartão se encaixa no seu lugar antes que o DOM seja de fato reordenado.
 
     const DRAG_THRESHOLD = 5;
     const SETTLE_MS = 200;
@@ -238,9 +238,9 @@
       if (e.button !== 0 || drag) return;
       const li = e.target.closest('.daq-item');
       if (!li || e.target.closest('.daq-remove')) return;
-      // Mouse can grab anywhere on the card; touch/pen only via the grip so the list still scrolls.
+      // O mouse pode agarrar em qualquer ponto do cartão; toque/caneta somente pela alça, para que a lista ainda possa rolar.
       if (e.pointerType !== 'mouse' && !e.target.closest('.daq-grip')) return;
-      if (e.pointerType === 'mouse') e.preventDefault(); // no text selection while dragging
+      if (e.pointerType === 'mouse') e.preventDefault(); // sem seleção de texto durante o arrasto
       drag = {
         li,
         pointerId: e.pointerId,
@@ -248,13 +248,13 @@
         y: e.clientY,
         startScroll: listEl.scrollTop,
         active: false,
-        // Queue order when the drag began: the drop only applies if it's unchanged.
+        // Ordem da fila quando o arrasto começou: a soltura só é aplicada se ela não tiver mudado.
         snapshot: queue.map((v) => v.id).join('\n'),
       };
       try {
         li.setPointerCapture(e.pointerId);
       } catch {
-        /* pointer already gone */
+        /* o ponteiro já havia saído */
       }
     }
 
@@ -293,9 +293,9 @@
       const dy = Math.min(Math.max(rawDy, minDy), maxDy);
       li.style.transform = `translateY(${dy}px) scale(1.02)`;
 
-      // Swap once the dragged card's leading edge crosses a sibling's midpoint.
-      // (Centre-vs-centre can't reach the ends: the clamp stops the card exactly
-      // at the end card's centre when heights match.)
+      // Troca de posição quando a borda frontal do cartão arrastado cruza o ponto médio de um irmão.
+      // (Centro contra centro não alcança as extremidades: o limite faz o cartão parar exatamente
+      // no centro do último cartão quando as alturas são iguais.)
       const top = tops[from] + dy;
       const bottom = top + heights[from];
       const shift = heights[from] + gap;
@@ -317,7 +317,7 @@
       drag.to = to;
     }
 
-    // Live numbering so the order the user sees always matches where things will land.
+    // Numeração em tempo real, para que a ordem vista pelo usuário sempre corresponda ao lugar onde os itens vão parar.
     function renumber(from, to) {
       drag.items.forEach((item, i) => {
         let pos = i;
@@ -328,7 +328,7 @@
       });
     }
 
-    // Scroll the list while the pointer is held near its top/bottom edge.
+    // Rola a lista enquanto o ponteiro estiver pressionado perto da borda superior ou inferior.
     function autoScroll() {
       if (!drag?.active || drag.settling) return;
       const rect = listEl.getBoundingClientRect();
@@ -348,22 +348,22 @@
       try {
         if (d.li.hasPointerCapture?.(d.pointerId)) d.li.releasePointerCapture(d.pointerId);
       } catch {
-        /* already released */
+        /* já liberado */
       }
     }
 
-    // Idempotent: pointerup, pointercancel, lostpointercapture, blur and Escape can
-    // all arrive for the same drag; only the first one counts.
+    // Idempotente: pointerup, pointercancel, lostpointercapture, blur e Escape podem
+    // chegar todos para o mesmo arrasto; só o primeiro conta.
     function endDrag(cancel) {
       if (!drag || drag.settling) return;
       const d = drag;
       if (!d.active) {
-        drag = null; // plain click — let the click handler play the item
+        drag = null; // clique simples — deixa o manipulador de clique reproduzir o item
         releaseCapture(d);
         if (renderPending) render();
         return;
       }
-      d.settling = true; // before releasing: lostpointercapture may re-enter endDrag
+      d.settling = true; // antes de liberar: lostpointercapture pode reentrar em endDrag
       releaseCapture(d);
       cancelAnimationFrame(d.raf);
       suppressClick = true;
@@ -383,14 +383,14 @@
       d.li.style.transform = `translateY(${finalOffset}px)`;
 
       setTimeout(() => {
-        // Snap: drop transforms without animating, reorder DOM to match.
+        // Encaixe: remove os transforms sem animação e reordena o DOM para corresponder.
         listEl.classList.add('daq-no-anim');
         for (const item of d.items) item.style.transform = '';
         d.li.classList.remove('daq-lifted', 'daq-settling');
         root.classList.remove('daq-sorting');
         drag = null;
-        // Skip if the queue changed underneath us mid-drag (indices would be stale).
-        // The id goes along so the background can verify it moves the right item.
+        // Ignora se a fila mudou durante o arrasto (os índices estariam obsoletos).
+        // O id vai junto para que o service worker possa verificar se move o item correto.
         const unchanged = queue.map((v) => v.id).join('\n') === d.snapshot;
         if (to !== from && unchanged && queue[from]?.id === d.li.dataset.id) {
           const [moved] = queue.splice(from, 1);
@@ -398,7 +398,7 @@
           send({ type: 'move', id: moved.id, from, to });
         }
         render();
-        void listEl.offsetHeight; // flush styles before re-enabling transitions
+        void listEl.offsetHeight; // aplica os estilos pendentes antes de reativar as transições
         listEl.classList.remove('daq-no-anim');
       }, SETTLE_MS);
     }
@@ -414,8 +414,8 @@
     listEl.addEventListener('pointermove', onPointerMove);
     listEl.addEventListener('pointerup', (e) => drag && e.pointerId === drag.pointerId && endDrag(false));
     listEl.addEventListener('pointercancel', () => endDrag(true));
-    // A lost pointerup (alt-tab, context menu, capture stolen) must not leave the
-    // list stuck in drag mode with renders deferred forever.
+    // Um pointerup perdido (alt-tab, menu de contexto, captura roubada) não pode deixar a
+    // lista presa no modo de arrasto, com renderizações adiadas para sempre.
     listEl.addEventListener('lostpointercapture', () => endDrag(true));
     window.addEventListener('blur', () => endDrag(true));
     document.addEventListener(
@@ -429,7 +429,7 @@
       true
     );
 
-    // ---- now playing ----
+    // ---- reproduzindo agora ----
 
     function renderNow() {
       const key = now ? `${now.id}|${now.title}|${now.channel}` : '';
@@ -480,10 +480,10 @@
       if (ctrlNextBtn) ctrlNextBtn.disabled = !queue.length;
     }
 
-    // ---- render ----
+    // ---- renderização ----
 
     function render() {
-      // Storage updates mid-drag would yank nodes around; apply them after the drop.
+      // Atualizações do storage durante o arrasto deslocariam os nós; aplique-as depois da soltura.
       if (drag) {
         renderPending = true;
         return;

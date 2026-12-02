@@ -15,7 +15,10 @@ Antes de entregar qualquer tarefa:
    - `npm test`: `testes/verificar-projeto.js` (sintaxe de todos os `.js`, JSON, arquivos
      citados no manifest e no popup, `_locales`, versões) e os testes `testes/*.test.js`;
    - `npm run test:navegador`: carrega a extensão no Chromium com páginas do YouTube
-     simuladas, em inglês e em português (`testes/navegador/e2e.js`).
+     simuladas, em inglês e em português (`testes/navegador/e2e.js`), e testa o pulo de
+     trechos e a aba Pular do popup com um vídeo que toca de verdade
+     (`testes/navegador/pular.js`). Mudou algo no pulo de trechos? Acrescente o cenário
+     nesse teste.
 2. Releia o que mudou e compare, ponto por ponto, com o pedido original.
 3. Se algo falhar, corrija a causa (não apenas o sintoma) e verifique novamente.
 4. Só entregue quando tudo passar, com um resumo do que foi conferido e do que ficou

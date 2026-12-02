@@ -13,7 +13,8 @@ Use esta skill antes de dar qualquer tarefa por concluída.
    não definidas e variáveis que escondem outras) e `npm test`: verifica sintaxe, JSON,
    arquivos citados no manifest e no popup, `_locales`, versões e o dicionário de textos.
 2. Rode `npm run test:navegador`: carrega a extensão no Chromium, em inglês e em
-   português, com páginas do YouTube simuladas.
+   português, com páginas do YouTube simuladas, e testa o pulo de trechos com um vídeo
+   que toca de verdade.
 3. Para conferir tudo de uma vez, rode `npm run qualidade` (lint, testes e navegador).
 4. Releia cada arquivo alterado e compare com o pedido original, ponto por ponto.
 5. Se algo falhar, corrija a causa (não só o sintoma) e volte ao passo 1.

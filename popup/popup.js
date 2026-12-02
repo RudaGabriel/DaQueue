@@ -1,9 +1,9 @@
-// Toolbar popup: the same queue view as the in-page panel, usable from any tab.
-// - Queue + settings sync live through chrome.storage (same as YouTube tabs).
-// - Incognito: the popup always runs as a normal extension page, so it checks its
-//   window and passes `incognito` along with each message to the background.
-// - Playing: in the active tab if it's YouTube (SPA navigation), else a new tab.
-// - Now playing + mini controls come from the active YouTube tab's content script.
+// Popup da barra de ferramentas: a mesma visualização da fila do painel na página, utilizável em qualquer aba.
+// - A fila e as configurações sincronizam em tempo real pelo chrome.storage (como nas abas do YouTube).
+// - Modo anônimo: o popup sempre roda como uma página comum da extensão, então verifica sua
+//   janela e envia `incognito` junto com cada mensagem ao service worker.
+// - Reprodução: na aba ativa, se for o YouTube (navegação SPA); caso contrário, em uma nova aba.
+// - O vídeo em reprodução e os mini controles vêm do content script da aba ativa do YouTube.
 (async () => {
   'use strict';
 
@@ -14,21 +14,21 @@
   const YT = 'https://www.youtube.com';
   const DEFAULT_SETTINGS = { autoAdvance: true, collapsed: false };
 
-  // ---- theme: match YouTube's last-seen theme, else the system ----
+  // ---- tema: acompanha o último tema visto no YouTube; senão, o do sistema ----
   function applyTheme(ytTheme) {
     const dark = ytTheme ? ytTheme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
     document.documentElement.toggleAttribute('dark', dark);
   }
   applyTheme((await chrome.storage.local.get('ytTheme')).ytTheme);
 
-  // ---- context ----
+  // ---- contexto ----
   const win = await chrome.windows.getCurrent();
   const incognito = !!win.incognito;
   const queueArea = incognito ? 'session' : 'local';
   const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
   const ytTab = activeTab?.url?.startsWith(`${YT}/`) ? activeTab : null;
 
-  // undefined = background unreachable; null = handled with nothing to return.
+  // undefined = service worker inacessível; null = tratado, sem nada a retornar.
   const send = (msg) => chrome.runtime.sendMessage({ ...msg, incognito }).catch(() => undefined);
   const tabMessage = (msg) => (ytTab ? chrome.tabs.sendMessage(ytTab.id, msg).catch(() => null) : Promise.resolve(null));
 
@@ -38,15 +38,15 @@
       await chrome.tabs.create({ url, windowId: win.id });
       return;
     }
-    // Content script may be missing (tab not reloaded since install) → plain navigation.
-    // It acknowledges with {ok:true}; anything else counts as not delivered.
+    // O content script pode não existir (aba não recarregada desde a instalação) → navegação simples.
+    // Ele confirma com {ok:true}; qualquer outra resposta conta como não entregue.
     const delivered = await chrome.tabs
       .sendMessage(ytTab.id, { type: 'navigate', id })
       .then((ack) => !!ack?.ok, () => false);
     if (!delivered) await chrome.tabs.update(ytTab.id, { url });
   }
 
-  // ---- view ----
+  // ---- visualização ----
   const openYouTube = el('button', { class: 'daq-pill', type: 'button' }, [icon('play'), el('span', { text: t('popup.abrirYouTube') })]);
   openYouTube.addEventListener('click', () => {
     chrome.tabs.create({ url: `${YT}/`, windowId: win.id });
@@ -55,7 +55,7 @@
 
   let now = null;
 
-  // One play action at a time: a double click must not take two videos off the queue.
+  // Uma ação de reprodução por vez: um clique duplo não pode retirar dois vídeos da fila.
   let playing = false;
   async function exclusive(task) {
     if (playing) return;
@@ -96,9 +96,9 @@
       if (res) view.setPaused(res.paused);
     },
   });
-  // ---- tabs: Queue | Skipping ----
-  // YouTube channel-page style: text tabs with a sliding underline. On switch the panes
-  // slide/cross-fade and the popup height animates between the two panes' natural sizes.
+  // ---- abas: Fila | Pular ----
+  // Estilo da página de canal do YouTube: abas de texto com sublinhado deslizante. Ao trocar, os painéis
+  // deslizam ou fazem cross-fade, e a altura do popup anima entre os tamanhos naturais dos dois painéis.
   const skipUI = buildSkipSettings((skip) => send({ type: 'setSettings', patch: { skip } }));
   const TABS = [['queue', t('popup.abaFila')], ['skip', t('popup.abaPular')]];
   const tabBar = el('div', { class: 'daq-tabs', role: 'tablist' });
@@ -120,7 +120,7 @@
   const EASE = 'cubic-bezier(0.2, 0, 0, 1)';
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let currentTab = null;
-  let settle = null; // finishes an in-flight switch immediately
+  let settle = null; // conclui imediatamente uma troca em andamento
 
   function placeIndicator(animate) {
     const tab = tabBar.querySelector('.daq-tab[aria-selected="true"]');
@@ -143,7 +143,7 @@
     try {
       localStorage.setItem('daq-tab', id);
     } catch {
-      /* storage unavailable: just don't remember the tab */
+      /* storage indisponível: apenas não memoriza a aba */
     }
     for (const tab of tabBar.querySelectorAll('.daq-tab')) tab.setAttribute('aria-selected', String(tab.dataset.tab === id));
     placeIndicator(!!prevId && !reduceMotion);
@@ -159,7 +159,7 @@
     const dir = Math.sign(order.indexOf(id) - order.indexOf(prevId));
     panesEl.classList.add('daq-switching');
     const fromHeight = panesEl.offsetHeight;
-    // Outgoing pane becomes an overlay; the incoming one now defines the layout.
+    // O painel que sai vira uma sobreposição; o que entra passa a definir o layout.
     prev.classList.add('daq-leaving');
     next.hidden = false;
     const toHeight = panesEl.offsetHeight;
@@ -170,7 +170,7 @@
       prev.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: `translateX(${-dir * SLIDE}px)` }], timing),
     ];
     if (fromHeight !== toHeight) {
-      // Chrome resizes the popup window to follow the body, so this grows/shrinks it smoothly.
+      // O Chrome redimensiona a janela do popup para acompanhar o body, então ela cresce ou diminui suavemente.
       anims.push(panesEl.animate([{ height: `${fromHeight}px` }, { height: `${toHeight}px` }], timing));
     }
 
@@ -193,13 +193,13 @@
   try {
     if (panes[localStorage.getItem('daq-tab')]) startTab = localStorage.getItem('daq-tab');
   } catch {
-    /* default to the queue */
+    /* por padrão, a fila */
   }
   selectTab(startTab);
-  // Layout (and fonts) settle after first paint; re-place the underline without animating.
+  // Layout (e fontes) se estabilizam após a primeira pintura; reposiciona o sublinhado sem animação.
   requestAnimationFrame(() => placeIndicator(false));
 
-  // ---- state sync ----
+  // ---- sincronização de estado ----
   const [{ queue = [] }, { settings }] = await Promise.all([
     chrome.storage[queueArea].get('queue'),
     chrome.storage.local.get('settings'),
@@ -219,8 +219,8 @@
     if (area === 'local' && changes.ytTheme) applyTheme(changes.ytTheme.newValue);
   });
 
-  // ---- now playing: poll the active YouTube tab while the popup is open ----
-  let polling = false; // a slow tab must not pile up overlapping polls
+  // ---- reproduzindo agora: consulta a aba ativa do YouTube enquanto o popup estiver aberto ----
+  let polling = false; // uma aba lenta não pode acumular consultas sobrepostas
   async function pollNow() {
     if (polling) return;
     polling = true;
@@ -239,7 +239,7 @@
     setInterval(pollNow, 1000);
   }
 
-  // ---- Skipping tab ----
+  // ---- aba Pular ----
   function buildSkipSettings(save) {
     const SK = window.DaQueueSkip;
     let cfg = SK.resolve();
@@ -308,7 +308,7 @@
     return { el: root, render };
   }
 })().catch((err) => {
-  // Never leave a blank popup: say what happened instead.
+  // Nunca deixe o popup em branco: informe o que aconteceu.
   console.error('[DaQueue] popup', err);
   const msg = document.createElement('div');
   msg.className = 'daq-empty';

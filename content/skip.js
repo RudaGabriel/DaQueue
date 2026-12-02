@@ -1,10 +1,10 @@
-// DaQueue v2: segment skipping + Jump ahead (content script, isolated world).
-// - Segments (sponsors, intros, …) come from SponsorBlock via the background worker.
-// - Per category: auto-skip (with Undo), offer a "Skip" button, or ignore (see ui/skip-config.js).
-// - Coloured marks on the progress bar show where segments are.
-// - Jump ahead: SponsorBlock highlight, else the next "most replayed" peak (heatmap via bridge.js).
-// - Seeking into a segment yourself means you want to watch it: it won't be auto-skipped.
-// - Steps aside if the SponsorBlock extension is installed, to avoid double skipping.
+// DaQueue v2: pulo de trechos + Jump ahead (content script, mundo isolado).
+// - Os trechos (patrocínios, aberturas, …) vêm do SponsorBlock pelo service worker.
+// - Por categoria: pulo automático (com Desfazer), oferecer um botão "Pular" ou ignorar (veja ui/skip-config.js).
+// - Marcas coloridas na barra de progresso indicam onde estão os trechos.
+// - Jump ahead: destaque do SponsorBlock; se não houver, o próximo pico de "mais assistidos" (mapa de calor via bridge.js).
+// - Se você mesmo buscar um ponto dentro de um trecho, é porque quer assisti-lo: ele não será pulado automaticamente.
+// - Recua se a extensão SponsorBlock estiver instalada, para evitar pulos duplicados.
 (() => {
   'use strict';
   if (window.__daqueueSkipLoaded) return;
@@ -17,26 +17,26 @@
   const ID_RE = /^[\w-]{11}$/;
   const SEL = {
     player: 'ytd-watch-flexy #movie_player',
-    // querySelector returns the first match in document order, and the parent comes before its
-    // .ytp-progress-list child — so the old two-part selector always resolved to .ytp-progress-bar.
-    // Kept as that single selector to leave the current look unchanged.
+    // querySelector retorna a primeira correspondência na ordem do documento, e o pai vem antes do seu
+    // filho .ytp-progress-list — por isso o seletor antigo de duas partes sempre resolvia para .ytp-progress-bar.
+    // Mantido como esse seletor único para não alterar a aparência atual.
     progress: '.ytp-progress-bar',
-    // YouTube overlays in the bottom corners (fullscreen like/dislike/comment row, product badges).
-    // Our buttons and notice are lifted above whatever of these is showing.
+    // Sobreposições do YouTube nos cantos inferiores (linha de curtir/não curtir/comentar em tela cheia, selos de produtos).
+    // Nossos botões e o aviso são elevados acima de qualquer uma dessas sobreposições que esteja visível.
     obstaclesRight: '.ytp-overlay-bottom-right, .ytp-fullscreen-quick-actions',
     obstaclesLeft: '.ytp-overlay-bottom-left, .ytp-suggested-action-badge',
-    // Elements the SponsorBlock extension injects; if present we don't skip or draw marks.
+    // Elementos injetados pela extensão SponsorBlock; se estiverem presentes, não pulamos nem desenhamos marcas.
     sponsorBlock: '#previewbar, .sponsorSkipButton, #sponsorblock-skip-notice, .sponsorSkipObject, [id^="sponsorBlock"]',
   };
-  const STALE_TOLERANCE = 3; // s — segments submitted for a different cut of the video are ignored
-  const END_GUARD = 0.25; // s — don't re-trigger right at a segment's end
+  const STALE_TOLERANCE = 3; // s — segmentos enviados para um corte diferente do vídeo são ignorados
+  const END_GUARD = 0.25; // s — não disparar novamente logo no fim de um trecho
   const NOTICE_MS = 5000;
-  const JUMP_MIN_AHEAD = 10; // s — Jump ahead targets must be at least this far ahead
-  const SEEK_WINDOW_MS = 1500; // how long a seek we issued may still be "in flight"
-  const SEEK_TOLERANCE = 1.0; // s — |currentTime - target| for a `seeked` to count as ours
-  const PENDING_MARGIN = 0.5; // s — below target - margin we assume the skip's seek hasn't landed
-  const MARKER_RETRY_MS = 1000; // throttle for re-trying renderMarkers when the bar is missing
-  const SEGMENT_RETRY_MS = [5000, 15000, 45000]; // transient SponsorBlock failures
+  const JUMP_MIN_AHEAD = 10; // s — os alvos do Jump ahead devem estar pelo menos esta distância à frente
+  const SEEK_WINDOW_MS = 1500; // por quanto tempo uma busca que emitimos ainda pode estar "em andamento"
+  const SEEK_TOLERANCE = 1.0; // s — |currentTime - target| para que um `seeking` seja considerado nosso
+  const PENDING_MARGIN = 0.5; // s — abaixo de target - margem, presumimos que a busca do pulo ainda não foi concluída
+  const MARKER_RETRY_MS = 1000; // intervalo mínimo para tentar renderMarkers novamente quando a barra estiver ausente
+  const SEGMENT_RETRY_MS = [5000, 15000, 45000]; // falhas transitórias do SponsorBlock
   const HEATMAP_RETRY_MS = [1000, 3000, 6000, 10000];
 
   let cfg = SK.resolve();
@@ -46,16 +46,16 @@
   let heatAttempt = 0;
   let heatTimer = null;
   let segTimer = null;
-  let sponsorBlockSeen = false; // once SponsorBlock was seen on the page, it stays "installed"
-  const allowed = new Set(); // segment UUIDs the user chose to watch
-  let ourSeek = null; // { target, until } — a seek we issued, waiting for its `seeked`
-  let pendingSkip = null; // { target, until } — a skip whose seek hasn't landed yet
-  let skipChain = []; // segments auto-skipped back to back (what one Undo reverts)
+  let sponsorBlockSeen = false; // depois que o SponsorBlock é visto na página, ele permanece como "instalado"
+  const allowed = new Set(); // UUIDs dos trechos que o usuário escolheu assistir
+  let ourSeek = null; // { target, until } — uma busca emitida por nós, aguardando o seu `seeking`
+  let pendingSkip = null; // { target, until } — um pulo cuja busca ainda não foi concluída
+  let skipChain = []; // trechos pulados automaticamente em sequência (o que um Desfazer reverte)
 
   const player = () => document.querySelector(SEL.player);
   const video = () => player()?.querySelector('video');
   const isAd = () => !!player()?.classList.contains('ad-showing');
-  // The extension injects its elements only after it loads, so check on every call and memoise.
+  // A extensão injeta seus elementos somente depois de carregar; por isso verifica a cada chamada e memoriza o resultado.
   function sponsorBlockInstalled() {
     if (sponsorBlockSeen) return true;
     try {
@@ -66,7 +66,7 @@
     return sponsorBlockSeen;
   }
   const isLive = () => video()?.duration === Infinity;
-  // False once the extension context is gone (reloaded/updated); retrying is pointless then.
+  // Falso quando o contexto da extensão não existe mais (recarregada/atualizada); tentar novamente não adianta nesse caso.
   function alive() {
     try {
       return !!chrome.runtime?.id;
@@ -86,7 +86,7 @@
     try {
       return await chrome.runtime.sendMessage(msg);
     } catch {
-      return null; // extension reloaded — content.js already tells the user to refresh
+      return null; // extensão recarregada — o content.js já orienta o usuário a atualizar a página
     }
   }
 
@@ -95,7 +95,7 @@
     return cfg.categories[seg.category] || 'off';
   }
 
-  // Segments submitted against a different duration (re-uploads, edits) would skip the wrong part.
+  // Trechos enviados para outra duração (reenvios, edições) pulariam a parte errada.
   function fresh(seg) {
     const d = video()?.duration;
     return !seg.videoDuration || !d || !isFinite(d) || Math.abs(seg.videoDuration - d) <= STALE_TOLERANCE;
@@ -104,10 +104,10 @@
   const skippable = () => segments.filter((s) => s.actionType === 'skip' && s.end > s.start && fresh(s));
   const labelOf = (seg) => SK.category(seg.category)?.label || t('skip.segmento');
 
-  // ---------- player overlay: Skip / Jump ahead buttons + "Skipped" notice ----------
+  // ---------- sobreposição do player: botões Pular / Jump ahead + aviso "Pulado" ----------
 
   let actionsEl, skipBtn, jumpBtn, noticeEl, noticeTimer, markersEl;
-  let markersPending = false; // last render couldn't draw (no bar/duration yet, or an ad) — retry
+  let markersPending = false; // a última renderização não conseguiu desenhar (ainda sem barra/duração, ou um anúncio) — tentar novamente
   let lastRenderAt = 0;
   let shownSkip = null;
   let shownJumpTime = null;
@@ -121,7 +121,7 @@
       actionsEl = el('div', { class: 'daq-player-actions' }, [jumpBtn, skipBtn]);
       noticeEl = el('div', { class: 'daq-skip-notice', role: 'status' });
       skipBtn.hidden = jumpBtn.hidden = noticeEl.hidden = true;
-      // Keep clicks from reaching the player (which would toggle play/pause or fullscreen).
+      // Impede que os cliques cheguem ao player (o que alternaria reprodução/pausa ou tela cheia).
       for (const node of [actionsEl, noticeEl]) {
         for (const type of ['pointerdown', 'mousedown', 'mouseup', 'click', 'dblclick']) {
           node.addEventListener(type, (e) => e.stopPropagation());
@@ -134,13 +134,13 @@
     return true;
   }
 
-  // Keep clear of YouTube's own bottom-corner overlays (they change with fullscreen and per video).
+  // Mantém distância das sobreposições dos cantos inferiores do próprio YouTube (elas mudam com a tela cheia e a cada vídeo).
   const OVERLAY_GAP = 12;
   function layoutOverlay() {
     const p = player();
     if (!p || !actionsEl) return;
     const pr = p.getBoundingClientRect();
-    const base = p.classList.contains('ytp-big-mode') ? 100 : 72; // above the control bar
+    const base = p.classList.contains('ytp-big-mode') ? 100 : 72; // acima da barra de controles
     const lift = (selector) => {
       let bottom = base;
       for (const node of p.querySelectorAll(selector)) {
@@ -179,8 +179,8 @@
     if (!noticeEl) return;
     const undo = el('button', { class: 'daq-skip-undo', type: 'button', text: t('skip.desfazer') });
     undo.addEventListener('click', () => {
-      // Undo reverts the whole chain of back-to-back skips, plus any other skippable segment
-      // that also covers the place we're returning to (overlapping segments).
+      // Desfazer reverte toda a cadeia de pulos consecutivos, além de qualquer outro trecho pulável
+      // que também cubra o ponto para onde estamos voltando (trechos sobrepostos).
       const chain = skipChain.length ? skipChain.slice() : [seg];
       const target = chain[0].start;
       for (const s of chain) allowed.add(s.uuid);
@@ -194,9 +194,9 @@
     noticeTimer = setTimeout(hideNotice, NOTICE_MS);
   }
 
-  // ---------- seeking ----------
+  // ---------- busca ----------
 
-  // Routed through bridge.js → player.seekTo(), the same path YouTube's own UI uses.
+  // Encaminhado por bridge.js → player.seekTo(), o mesmo caminho usado pela interface nativa do YouTube.
   function seek(time) {
     if (!video()) return;
     pendingSkip = null;
@@ -207,10 +207,10 @@
   function skip(seg) {
     const v = video();
     if (!v) return;
-    // Skipping an outro straight to the end lets DaQueue's auto-advance take over.
+    // Pular um trecho de encerramento (outro) diretamente até o fim deixa o avanço automático do DaQueue assumir.
     const target = isFinite(v.duration) ? Math.min(seg.end, v.duration) : seg.end;
     seek(target);
-    // Until the seek lands, timeupdate still reports a time inside the segment: don't skip twice.
+    // Até a busca ser concluída, o timeupdate ainda informa um tempo dentro do trecho: não pular duas vezes.
     pendingSkip = { target, until: performance.now() + SEEK_WINDOW_MS };
     if (!(noticeEl && !noticeEl.hidden)) skipChain = [];
     if (!skipChain.includes(seg)) skipChain.push(seg);
@@ -234,7 +234,7 @@
     return null;
   }
 
-  // ---------- main loop (driven by timeupdate, ~4x/second) ----------
+  // ---------- loop principal (disparado pelo timeupdate, ~4 vezes por segundo) ----------
 
   function tick() {
     if (currentId() !== videoId) load();
@@ -243,7 +243,7 @@
       // marcas. O botão "Jump ahead" continua, como diz o README. mode() já devolve 'off'.
       if (markersEl || markersPending) dropMarkers();
     } else if (segments.length) {
-      // YouTube rebuilds the progress bar (e.g. when chapters load), dropping our marks.
+      // O YouTube reconstrói a barra de progresso (por exemplo, ao carregar capítulos), descartando nossas marcas.
       if (markersEl) {
         if (!markersEl.isConnected) renderMarkers();
       } else if (markersPending && performance.now() - lastRenderAt >= MARKER_RETRY_MS) {
@@ -260,7 +260,7 @@
     const agora = v.currentTime;
     if (pendingSkip) {
       if (performance.now() > pendingSkip.until || agora >= pendingSkip.target - PENDING_MARGIN) pendingSkip = null;
-      else return; // our skip is still seeking
+      else return; // nosso pulo ainda está em busca
     }
     let offer = null;
     for (const s of skippable()) {
@@ -276,7 +276,7 @@
     showJump(cfg.jumpAhead ? jumpTarget(agora) : null);
   }
 
-  // ---------- progress-bar markers ----------
+  // ---------- marcas na barra de progresso ----------
 
   function dropMarkers() {
     markersEl?.remove();
@@ -291,11 +291,11 @@
     lastRenderAt = performance.now();
     if (sponsorBlockInstalled()) return;
     if (isAd()) {
-      markersPending = true; // the ad's duration/bar aren't ours to mark; redraw once it ends
+      markersPending = true; // a duração e a barra do anúncio não nos cabem marcar; redesenhar quando ele terminar
       return;
     }
     const d = video()?.duration;
-    if (d === Infinity) return; // live: nothing to mark
+    if (d === Infinity) return; // transmissão ao vivo: nada a marcar
     const bar = player()?.querySelector(SEL.progress);
     if (!bar || !d || !isFinite(d)) {
       markersPending = true;
@@ -307,7 +307,8 @@
       const cat = SK.category(s.category);
       if (!cat || !fresh(s)) continue;
       const isPoi = s.actionType === 'poi';
-      if (isPoi ? !cfg.jumpAhead || !cfg.enabled : mode(s) === 'off') continue;
+      // O destaque pertence ao "Avançar", que tem chave própria e independe da chave geral.
+      if (isPoi ? !cfg.jumpAhead : mode(s) === 'off') continue;
       const span = el('span', { class: `daq-seg${isPoi ? ' daq-seg-poi' : ''}`, title: cat.label });
       const left = pct((s.start / d) * 100);
       span.style.left = `${left}%`;
@@ -315,12 +316,12 @@
       span.style.background = cat.color;
       spans.push(span);
     }
-    if (!spans.length) return; // nothing to draw — not a failure, no retry
+    if (!spans.length) return; // nada a desenhar — não é uma falha, sem nova tentativa
     markersEl = el('div', { class: 'daq-seg-markers' }, spans);
     bar.append(markersEl);
   }
 
-  // ---------- per-video loading ----------
+  // ---------- carregamento por vídeo ----------
 
   function requestHeatmap(id) {
     window.postMessage({ source: 'daqueue', type: 'getHeatmap', videoId: id }, location.origin);
@@ -328,7 +329,7 @@
 
   const wanted = () => cfg.enabled || cfg.jumpAhead;
 
-  // Only well-formed segments get in; everything downstream assumes finite numbers.
+  // Só entram trechos bem formados; todo o restante do código assume números finitos.
   function sanitize(list) {
     if (!Array.isArray(list)) return [];
     return list.filter(
@@ -347,7 +348,7 @@
     tick();
   }
 
-  // null/undefined = transient failure (network, 5xx, 429): try again a few times, same video only.
+  // null/undefined = falha transitória (rede, 5xx, 429): tentar novamente algumas vezes, apenas para o mesmo vídeo.
   function scheduleSegmentRetry(id, n) {
     if (n >= SEGMENT_RETRY_MS.length || videoId !== id || !alive()) return;
     clearTimeout(segTimer);
@@ -378,11 +379,11 @@
     dropMarkers();
     showSkip(null);
     showJump(null);
-    hideNotice(); // also resets the skip chain
-    if (!id || !wanted()) return; // both features off → no SponsorBlock request at all
+    hideNotice(); // também zera a cadeia de pulos
+    if (!id || !wanted()) return; // ambos os recursos desligados → nenhuma requisição ao SponsorBlock
     requestHeatmap(id);
     const result = await send({ type: 'segments', id });
-    if (videoId !== id) return; // navigated away meanwhile
+    if (videoId !== id) return; // o usuário navegou para outro lugar nesse meio tempo
     if (result == null) {
       scheduleSegmentRetry(id, 0);
       return;
@@ -396,7 +397,7 @@
     heat = Array.isArray(e.data.markers) ? e.data.markers : [];
     clearTimeout(heatTimer);
     heatTimer = null;
-    // Page data can land after navigation finishes — ask again a few times, with growing gaps.
+    // Os dados da página podem chegar depois que a navegação termina — pedir novamente algumas vezes, com intervalos crescentes.
     if (!heat.length && heatAttempt < HEATMAP_RETRY_MS.length) {
       const id = videoId;
       heatTimer = setTimeout(() => {
@@ -406,43 +407,47 @@
     }
   });
 
-  // ---------- events ----------
+  // ---------- eventos ----------
 
   document.addEventListener('timeupdate', (e) => isWatchVideo(e.target) && tick(), true);
+  // A decisão "o usuário quis ver este trecho" é tomada no `seeking`, e não no `seeked`:
+  // pela especificação do HTML, o `timeupdate` da nova posição dispara ANTES do `seeked`,
+  // e o tick() desse `timeupdate` pularia o trecho antes de sabermos que a busca foi do
+  // usuário. No `seeking`, currentTime já é a posição de destino.
   document.addEventListener(
-    'seeked',
+    'seeking',
     (e) => {
       if (!isWatchVideo(e.target)) return;
       const agora = e.target.currentTime;
       if (ourSeek) {
         const mine = performance.now() <= ourSeek.until && Math.abs(agora - ourSeek.target) < SEEK_TOLERANCE;
-        if (performance.now() > ourSeek.until || mine) ourSeek = null; // expired or consumed
+        if (performance.now() > ourSeek.until || mine) ourSeek = null; // expirada ou consumida
         if (mine) return;
       }
-      // The user sought into a segment: let it play (ads have their own timeline, so not then).
+      // O usuário buscou um ponto dentro de um trecho: deixar reproduzir (anúncios têm linha do tempo própria, então não nesse caso).
       if (!isAd()) {
         for (const s of skippable()) if (agora >= s.start && agora < s.end) allowed.add(s.uuid);
       }
-      tick();
     },
     true
   );
+  document.addEventListener('seeked', (e) => isWatchVideo(e.target) && tick(), true);
   for (const type of ['loadedmetadata', 'durationchange']) {
     document.addEventListener(type, (e) => isWatchVideo(e.target) && renderMarkers(), true);
   }
   document.addEventListener('yt-navigate-finish', () => {
     if (currentId() === videoId) {
-      // Same video (load() would return early): the heatmap may simply not have been ready before.
+      // Mesmo vídeo (load() retornaria cedo): talvez o mapa de calor simplesmente ainda não estivesse pronto antes.
       if (videoId && wanted() && !heat.length) requestHeatmap(videoId);
       return;
     }
     load();
   });
-  // Fullscreen swaps in YouTube's quick-action row; re-place once its layout has settled.
+  // A tela cheia troca a linha de ações rápidas do YouTube; reposicionar quando o layout estiver estabilizado.
   document.addEventListener('fullscreenchange', () => setTimeout(layoutOverlay, 300));
   window.addEventListener('resize', layoutOverlay);
 
-  // Settings first, so a user who turned everything off never triggers a lookup.
+  // Primeiro as configurações, para que um usuário que desligou tudo nunca dispare uma consulta.
   chrome.storage.local
     .get('settings')
     .then(({ settings }) => {
@@ -450,15 +455,15 @@
       load();
     })
     .catch(() => {
-      /* context invalidated: nothing to do until the tab is reloaded */
+      /* contexto invalidado: nada a fazer até a aba ser recarregada */
     });
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local' || !changes.settings) return;
     const wasWanted = wanted();
     cfg = SK.resolve(changes.settings.newValue);
-    if (!wasWanted && wanted()) videoId = null; // re-enabled: fetch for the current video
+    if (!wasWanted && wanted()) videoId = null; // reativado: buscar para o vídeo atual
     renderMarkers();
-    shownSkip = undefined; // force the buttons to re-evaluate
+    shownSkip = undefined; // forçar os botões a reavaliar
     shownJumpTime = undefined;
     tick();
   });

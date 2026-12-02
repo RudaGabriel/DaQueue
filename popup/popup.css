@@ -1,5 +1,5 @@
-/* Popup shell. The queue view itself is styled by ui/queue-view.css;
-   theme comes from html[dark], set by popup.js to match YouTube's last-seen theme. */
+/* Estrutura do popup. A visualização da fila é estilizada por ui/queue-view.css;
+   o tema vem de html[dark], definido por popup.js para corresponder ao último tema visto no YouTube. */
 
 html {
   color-scheme: light;
@@ -20,7 +20,7 @@ html[dark] body {
   background: #0f0f0f;
 }
 
-/* Toast spans the popup's bottom edge instead of the page corner */
+/* O toast ocupa a borda inferior do popup, em vez do canto da página */
 .daq-toast {
   left: 12px;
   right: 12px;
@@ -28,9 +28,9 @@ html[dark] body {
   max-width: none;
 }
 
-/* ---------- Layout: popup sizes to its content, capped at 580px ----------
-   Every level is a shrinkable flex column, so when content is taller than the cap
-   only the queue list (or the settings pane) scrolls, never the whole popup. */
+/* ---------- Layout: o popup se ajusta ao seu conteúdo, limitado a 580px ----------
+   Cada nível é uma coluna flex que pode encolher; quando o conteúdo passa desse limite,
+   apenas a lista da fila (ou o painel de configurações) rola, nunca o popup inteiro. */
 
 body {
   max-height: 580px;
@@ -39,7 +39,7 @@ body {
   overflow: hidden;
 }
 
-/* ---------- Tabs: YouTube channel-page style (text + sliding underline) ---------- */
+/* ---------- Abas: estilo da página de canal do YouTube (texto + sublinhado deslizante) ---------- */
 
 .daq-tabs {
   position: relative;
@@ -84,7 +84,7 @@ body {
     width 0.28s cubic-bezier(0.2, 0, 0, 1);
 }
 
-/* ---------- Panes ---------- */
+/* ---------- Painéis ---------- */
 
 .daq-panes {
   position: relative;
@@ -107,7 +107,7 @@ body {
   display: none;
 }
 
-/* Outgoing pane during a switch: overlays the incoming one so it doesn't affect layout */
+/* Painel que sai durante a troca: fica sobreposto ao que entra, para não afetar o layout */
 .daq-pane.daq-leaving {
   position: absolute;
   top: 0;
@@ -116,7 +116,7 @@ body {
   pointer-events: none;
 }
 
-/* Queue: shrinkable chain down to the list, which is the only thing that scrolls */
+/* Fila: cadeia que pode encolher até a lista, único elemento que rola */
 .daq-pane > #daqueue-panel.daq-popup {
   flex: 0 1 auto;
   min-height: 0;
@@ -142,7 +142,7 @@ body {
   overflow-y: auto;
 }
 
-/* Settings scroll inside their pane (only when they really overflow) */
+/* As configurações rolam dentro do próprio painel (somente quando realmente transbordam) */
 .daq-pane > .daq-settings {
   flex: 0 1 auto;
   min-height: 0;
@@ -150,14 +150,14 @@ body {
   scrollbar-width: thin;
 }
 
-/* While a tab switch animates, the height is briefly too small for the incoming pane:
-   suppress scrolling so no scrollbar flashes (and widths don't shift) mid-transition. */
+/* Enquanto a troca de aba é animada, a altura fica brevemente pequena demais para o painel que entra:
+   suprime a rolagem para que nenhuma barra de rolagem apareça (e as larguras não mudem) durante a transição. */
 .daq-switching .daq-pane > .daq-settings,
 .daq-switching .daq-list {
   overflow: hidden;
 }
 
-/* ---------- Skipping settings ---------- */
+/* ---------- Configurações de pulo ---------- */
 
 .daq-settings {
   color: var(--daq-text);
@@ -218,7 +218,7 @@ body {
   text-overflow: ellipsis;
 }
 
-/* Auto / Button / Off segmented control */
+/* Controle segmentado Automático / Botão / Desligado */
 .daq-seg-ctl {
   display: flex;
   flex: none;

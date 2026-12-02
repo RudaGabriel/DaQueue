@@ -1,9 +1,9 @@
-// DaQueue content script (isolated world). The queue UI itself lives in
-// ui/queue-view.js (shared with the toolbar popup); this file does the YouTube parts:
-// - "add to queue" / "play next" buttons on video thumbnails
-// - mounts the queue view above recommendations on watch pages
-// - auto-advance, and taking over YouTube's next button / Shift+N / media keys
-// - answers the popup (now playing, play/pause, navigate) and records YouTube's theme
+// Content script do DaQueue (isolated world). A interface da fila em si fica em
+// ui/queue-view.js (compartilhada com o popup da barra de ferramentas); este arquivo cuida das partes do YouTube:
+// - botões "adicionar à fila" / "tocar em seguida" nas miniaturas de vídeos
+// - monta a visão da fila acima das recomendações nas páginas de vídeo
+// - avanço automático, e assume o botão próximo do YouTube, Shift+N e as teclas de mídia
+// - responde ao popup (reproduzindo agora, play/pause, navegação) e registra o tema do YouTube
 (() => {
   'use strict';
   if (window.__daqueueLoaded) return;
@@ -14,7 +14,7 @@
 
   const ID_RE = /^[\w-]{11}$/;
   const DEFAULT_SETTINGS = { autoAdvance: true, collapsed: false };
-  // YouTube markup changes often — keep every selector here.
+  // A marcação do YouTube muda com frequência — mantenha todos os seletores aqui.
   const SEL = {
     thumbLink: 'a[href*="/watch?v="]',
     sidebar: 'ytd-watch-flexy #secondary-inner',
@@ -31,7 +31,7 @@
   let queue = [];
   let settings = { ...DEFAULT_SETTINGS };
 
-  // ---------- helpers ----------
+  // ---------- auxiliares ----------
 
   function parseId(href) {
     try {
@@ -50,9 +50,9 @@
     return document.querySelector(`${SEL.watchPlayer} video`);
   }
 
-  // ---------- extension lifecycle ----------
-  // After the extension is updated/reloaded this script is orphaned: chrome.* calls
-  // fail. It must then stop hijacking YouTube's next button / Shift+N / media keys.
+  // ---------- ciclo de vida da extensão ----------
+  // Depois que a extensão é atualizada ou recarregada, este script fica órfão: as chamadas chrome.*
+  // falham. Ele precisa então parar de interceptar o botão próximo do YouTube, Shift+N e as teclas de mídia.
   let dead = false;
 
   function alive() {
@@ -66,8 +66,8 @@
   function markDead() {
     if (dead) return;
     dead = true;
-    queue = []; // every takeover checks queue.length → YouTube's own controls work again
-    syncBridge(); // bridge stops redirecting media keys
+    queue = []; // toda interceptação verifica queue.length → os controles do próprio YouTube voltam a funcionar
+    syncBridge(); // o bridge deixa de redirecionar as teclas de mídia
     toast(t('pagina.atualizada'));
   }
 
@@ -75,8 +75,8 @@
     if (!dead && !alive()) markDead();
   }, 5000);
 
-  // Resolves to the background's reply (null = handled, nothing to return), or
-  // undefined when the background couldn't be reached.
+  // Resolve para a resposta do background (null = tratado, sem nada a devolver), ou
+  // undefined quando o background não pôde ser acessado.
   async function send(msg) {
     if (dead) return undefined;
     if (!alive()) {
@@ -92,9 +92,9 @@
     }
   }
 
-  // ---------- queue actions ----------
+  // ---------- ações da fila ----------
 
-  // next=true → front of the queue ("play next").
+  // next=true → início da fila ("tocar em seguida").
   async function addVideo(id, hint = {}, next = false) {
     if (!id) return;
     const res = await send({ type: 'add', id, hint, next });
@@ -102,8 +102,8 @@
     else if (res === undefined && !dead) toast(t('pagina.erroAdicionar'));
   }
 
-  // Fallback: if YouTube's SPA router ignored us, do a normal page load — but only if
-  // nothing navigated at all meanwhile (never override a video the user picked).
+  // Alternativa: se o roteador SPA do YouTube ignorou a ação, faz um carregamento normal da página — mas só se
+  // nada tiver navegado nesse meio tempo (nunca sobrescreve um vídeo que o usuário escolheu).
   const NAV_FALLBACK_MS = 3000;
   let fallbackTimer = null;
 
@@ -116,14 +116,14 @@
       if (location.href === startHref && currentVideoId() !== id) location.assign(`/watch?v=${id}`);
     }, NAV_FALLBACK_MS);
   }
-  // Any navigation starting means the router took over (ours or the user's).
+  // Qualquer navegação iniciada significa que o roteador assumiu (a nossa ou a do usuário).
   document.addEventListener('yt-navigate-start', () => {
     clearTimeout(fallbackTimer);
     fallbackTimer = null;
   });
 
-  // One "play next" at a time: double clicks / held keys must not drain the queue.
-  // Released when the navigation finishes, or after NAV_LOCK_MS as a safety net.
+  // Um "tocar em seguida" por vez: cliques duplos ou teclas seguradas não podem esvaziar a fila.
+  // Liberado quando a navegação termina, ou após NAV_LOCK_MS como rede de segurança.
   const NAV_LOCK_MS = 4000;
   let navLock = null;
 
@@ -143,7 +143,7 @@
     const item = await send({ type: 'next' });
     if (item?.id && ID_RE.test(item.id)) {
       navigate(item.id);
-      return; // lock released by yt-navigate-finish (or the timeout)
+      return; // trava liberada por yt-navigate-finish (ou pelo tempo limite)
     }
     unlockNav();
     if (dead) return;
@@ -158,15 +158,15 @@
     else unlockNav();
   }
 
-  // ---------- thumbnail buttons ----------
+  // ---------- botões das miniaturas ----------
 
   function scanThumbnails() {
-    // :not([data-daq]) keeps each scan cheap: already-decorated links aren't revisited.
+    // :not([data-daq]) mantém cada varredura leve: links já decorados não são revisitados.
     for (const link of document.querySelectorAll(`${SEL.thumbLink}:not([data-daq])`)) {
       if (!link.querySelector('img')) continue;
       link.dataset.daq = '1';
       link.classList.add('daq-thumb-host');
-      // Stacked like YouTube's own hover buttons; labels slide out on hover.
+      // Empilhados como os botões de passagem do mouse do YouTube; os rótulos deslizam ao passar o mouse.
       const thumbBtn = (action, iconName, label) =>
         el('button', { class: 'daq-add-btn', type: 'button', 'data-action': action, 'aria-label': label }, [
           icon(iconName),
@@ -176,13 +176,13 @@
         thumbBtn('add', 'queueAdd', t('pagina.adicionarFila')),
         thumbBtn('next', 'playNext', t('pagina.tocarSeguinte')),
       ]);
-      // Swallow every click inside the stack (incl. the gap) so the thumbnail link never fires.
+      // Intercepta todos os cliques dentro da pilha (inclusive no espaço entre eles), para que o link da miniatura nunca seja acionado.
       actions.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopImmediatePropagation();
         const btn = e.target.closest('.daq-add-btn');
         if (!btn) return;
-        // Read href at click time — YouTube recycles renderer DOM nodes.
+        // Lê o href no momento do clique — o YouTube reaproveita os nós DOM dos renderizadores.
         const renderer = link.closest(SEL.renderer);
         const title = renderer?.querySelector(SEL.rendererTitle)?.textContent?.trim();
         addVideo(parseId(link.href), { title }, btn.dataset.action === 'next');
@@ -191,13 +191,13 @@
     }
   }
 
-  // ---------- panel (shared queue view, mounted in YouTube's sidebar) ----------
+  // ---------- painel (visão compartilhada da fila, montada na barra lateral do YouTube) ----------
 
   let view = null;
 
-  // "Now playing" reflects whatever the watch page shows, queued or not. Title/channel
-  // come from the page DOM, which YouTube fills in shortly after navigation — this is
-  // re-read on every DOM-change tick; the view only re-renders on actual change.
+  // "Reproduzindo agora" reflete o que a página do vídeo mostra, esteja ou não na fila. Título e canal
+  // vêm do DOM da página, que o YouTube preenche logo após a navegação — isso é relido
+  // a cada ciclo de mudança do DOM; a visão só é renderizada de novo quando há mudança real.
   function getNowPlaying() {
     const id = currentVideoId();
     if (!id) return null;
@@ -239,20 +239,20 @@
     syncPaused();
   }
 
-  // ---------- auto-advance ----------
+  // ---------- avanço automático ----------
 
-  // Several end signals feed one guarded check, since no single one is reliable:
-  //  - player onStateChange ENDED (via bridge.js) — covers seeking to the end
-  //  - native <video> "ended" — natural end
-  //  - a seek that lands within END_SLACK of the end — backup if both above are missed
-  // advancedFor makes sure each video advances at most once.
+  // Vários sinais de fim alimentam uma única verificação protegida, pois nenhum deles é confiável sozinho:
+  //  - onStateChange ENDED do player (via bridge.js) — cobre quando se busca até o fim
+  //  - evento "ended" nativo do <video> — fim natural
+  //  - uma busca que cai a até END_SLACK do fim — reserva caso os dois anteriores falhem
+  // advancedFor garante que cada vídeo avance no máximo uma vez.
   //
-  // Ads share the <video> element: the end of a pre/mid-roll can look like an end.
-  // So every signal is re-verified a moment later (VERIFY_MS), when the player has
-  // switched back to the content: the video must still be at its end, not in an ad.
-  // While an ad is showing (post-roll) we keep waiting for it to finish.
-  const END_SLACK = 0.3; // seconds — seek landing this close to the end counts as the end
-  const END_NEAR = 1.5; // seconds — at verification, "at the end" tolerance
+  // Anúncios compartilham o elemento <video>: o fim de um pré-roll ou mid-roll pode parecer o fim do vídeo.
+  // Por isso, cada sinal é verificado de novo um instante depois (VERIFY_MS), quando o player já
+  // voltou ao conteúdo: o vídeo ainda precisa estar no fim, e não em um anúncio.
+  // Enquanto um anúncio está sendo exibido (pós-roll), continuamos aguardando o término dele.
+  const END_SLACK = 0.3; // segundos — busca que cai a esta distância do fim conta como fim
+  const END_NEAR = 1.5; // segundos — tolerância para "no fim" na verificação
   const VERIFY_MS = 400;
   const AD_POLL_MS = 1000;
   const AD_WAIT_MAX_MS = 120000;
@@ -266,9 +266,9 @@
 
   function atContentEnd() {
     const video = watchVideo();
-    if (!video || video.loop) return false; // loop on: the user wants this video again
+    if (!video || video.loop) return false; // loop ativado: o usuário quer assistir este vídeo de novo
     const d = video.duration;
-    if (!Number.isFinite(d) || d <= 0) return false; // live streams / not loaded
+    if (!Number.isFinite(d) || d <= 0) return false; // transmissões ao vivo / não carregado
     return video.ended || d - video.currentTime <= END_NEAR;
   }
 
@@ -279,7 +279,7 @@
     let waited = 0;
     const check = () => {
       advanceTimer = null;
-      if (currentVideoId() !== vid) return; // navigated away meanwhile
+      if (currentVideoId() !== vid) return; // navegou para outro vídeo nesse meio tempo
       const player = document.querySelector(SEL.watchPlayer);
       if (player?.classList.contains('ad-showing')) {
         waited += AD_POLL_MS;
@@ -305,7 +305,7 @@
     return !!document.querySelector(SEL.watchPlayer)?.contains(target);
   }
 
-  // Media events don't bubble, but capture on document sees them.
+  // Eventos de mídia não borbulham, mas a captura no document os enxerga.
   document.addEventListener('ended', (e) => isWatchVideo(e.target) && requestAdvance(), true);
   document.addEventListener(
     'seeked',
@@ -313,7 +313,7 @@
       const video = e.target;
       if (!isWatchVideo(video) || video.loop) return;
       const d = video.duration;
-      if (!Number.isFinite(d) || d <= 0) return; // live: the "end" is the live edge, not an end
+      if (!Number.isFinite(d) || d <= 0) return; // ao vivo: o "fim" é a borda ao vivo, não um fim
       if (video.ended || d - video.currentTime <= END_SLACK) requestAdvance();
     },
     true
@@ -321,9 +321,9 @@
 
   for (const type of ['play', 'pause', 'emptied']) document.addEventListener(type, syncPaused, true);
 
-  // ---------- take over YouTube's "next" (only while the queue has videos) ----------
+  // ---------- assume o "próximo" do YouTube (apenas enquanto a fila tiver vídeos) ----------
 
-  // Player ⏭ button. Window-capture runs before the player's own handlers.
+  // Botão ⏭ do player. A captura na janela roda antes dos handlers do próprio player.
   window.addEventListener(
     'click',
     (e) => {
@@ -335,24 +335,24 @@
     true
   );
 
-  // Shift+N — YouTube's own "next video" shortcut.
+  // Shift+N — atalho nativo do YouTube para o próximo vídeo.
   window.addEventListener(
     'keydown',
     (e) => {
       if (dead || !queue.length || !e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
       if (typeof e.key !== 'string' || e.key.toLowerCase() !== 'n') return;
-      // composedPath: the real target, even inside shadow DOM (retargeted e.target lies).
+      // composedPath: o alvo real, mesmo dentro de shadow DOM (o e.target redirecionado engana).
       const target = (e.composedPath?.()[0]) || e.target;
       if (target?.isContentEditable || target?.closest?.('input, textarea, select, [contenteditable]')) return;
       if (!document.querySelector(SEL.watchPlayer) || location.pathname !== '/watch') return;
       e.preventDefault();
       e.stopImmediatePropagation();
-      if (!e.repeat) playNext(); // a held key swallows repeats instead of draining the queue
+      if (!e.repeat) playNext(); // uma tecla segurada ignora as repetições em vez de esvaziar a fila
     },
     true
   );
 
-  // bridge.js (main world) handles media keys + native "Add to queue" and reports back.
+  // bridge.js (mundo principal) trata as teclas de mídia e o "Adicionar à fila" nativo e responde de volta.
   function syncBridge() {
     window.postMessage({ source: 'daqueue', type: 'state', hasQueue: queue.length > 0 }, location.origin);
   }
@@ -365,7 +365,7 @@
     else if (e.data.type === 'add' && ID_RE.test(videoId || '')) addVideo(videoId);
   });
 
-  // ---------- theme: remember YouTube's light/dark so the popup can match it ----------
+  // ---------- tema: registra o claro/escuro do YouTube para que o popup combine com ele ----------
 
   let lastTheme = null;
   function recordTheme() {
@@ -374,7 +374,7 @@
     if (theme === lastTheme) return;
     lastTheme = theme;
     try {
-      // Can throw synchronously once the extension context is invalidated.
+      // Pode lançar exceção síncrona depois que o contexto da extensão for invalidado.
       chrome.storage.local.set({ ytTheme: theme }).catch(() => {});
     } catch {
       markDead();
@@ -383,9 +383,9 @@
   new MutationObserver(recordTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['dark'] });
   recordTheme();
 
-  // ---------- state sync ----------
+  // ---------- sincronização de estado ----------
 
-  // Incognito gets its own in-memory queue (storage.session); settings are shared.
+  // O modo anônimo tem sua própria fila em memória (storage.session); as configurações são compartilhadas.
   const QUEUE_AREA = chrome.extension.inIncognitoContext ? 'session' : 'local';
 
   function pushState() {
@@ -408,7 +408,7 @@
       settings = asSettings(s);
       pushState();
     } catch (err) {
-      // storage.session access is granted by the service worker at startup — may lag on first load.
+      // o acesso ao storage.session é concedido pelo service worker na inicialização — pode demorar na primeira carga.
       if (retries > 0) setTimeout(() => loadState(retries - 1), 1000);
       else console.warn('[DaQueue]', err);
     }
@@ -429,8 +429,8 @@
     if (changed) pushState();
   });
 
-  // ---------- messages from background / popup ----------
-  // Every handled message answers, so senders can tell "delivered" from "no script".
+  // ---------- mensagens do background / popup ----------
+  // Toda mensagem tratada recebe resposta, para que o remetente distinga "entregue" de "sem script".
 
   chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     switch (msg?.type) {
@@ -463,7 +463,7 @@
     }
   });
 
-  // ---------- DOM watching ----------
+  // ---------- observação do DOM ----------
 
   let scheduled = false;
   function schedule() {
@@ -472,7 +472,7 @@
     setTimeout(() => {
       scheduled = false;
       if (dead) return;
-      // Isolated so a YouTube markup surprise in one can't stop the other.
+      // Isolados para que um problema de marcação do YouTube em um deles não pare o outro.
       for (const job of [scanThumbnails, ensurePanel]) {
         try {
           job();
