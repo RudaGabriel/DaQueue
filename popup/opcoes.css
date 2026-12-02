@@ -32,3 +32,10 @@
   line-height: 15px;
   color: var(--pq-text-2);
 }
+
+/* Aqui há espaço vertical de sobra: as descrições quebram a linha em vez de serem cortadas. */
+.pq-opcoes .pq-cat-desc {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
