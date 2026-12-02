@@ -101,16 +101,19 @@
   function heatmapFor(id) {
     for (const data of [lastNavResponse, window.ytInitialData]) {
       if (!data) continue;
+      // Strict match: data that doesn't say which video it's for could be another video's.
       const vid = data.currentVideoEndpoint?.watchEndpoint?.videoId;
-      if (vid && vid !== id) continue;
+      if (vid !== id) continue;
       for (const m of data.frameworkUpdates?.entityBatchUpdate?.mutations || []) {
         const list = m?.payload?.macroMarkersListEntity?.markersList;
         if (list?.markerType !== 'MARKER_TYPE_HEATMAP' || !Array.isArray(list.markers)) continue;
-        return list.markers.map((k) => ({
-          start: +k.startMillis / 1000,
-          dur: +k.durationMillis / 1000,
-          v: +k.intensityScoreNormalized || 0,
-        }));
+        return list.markers
+          .map((k) => ({
+            start: +k?.startMillis / 1000,
+            dur: +k?.durationMillis / 1000,
+            v: +k?.intensityScoreNormalized || 0,
+          }))
+          .filter((m) => Number.isFinite(m.start) && Number.isFinite(m.dur) && m.dur > 0);
       }
     }
     return [];
@@ -128,20 +131,32 @@
     'ytd-rich-item-renderer, ytd-video-renderer, ytd-compact-video-renderer, ytd-grid-video-renderer, ' +
     'ytd-playlist-video-renderer, ytd-playlist-panel-video-renderer, yt-lockup-view-model';
 
+  // Bounded walk: element data can be huge (whole renderers), and this runs on every
+  // press of almost any YouTube button. Throwing getters are tolerated.
+  const MAX_VISITS = 4000;
   function findQueueCommand(obj, depth = 0, seen = new Set()) {
-    if (!obj || typeof obj !== 'object' || depth > 12 || seen.has(obj) || obj instanceof Node) return null;
+    if (!obj || typeof obj !== 'object' || depth > 12 || seen.has(obj) || seen.size >= MAX_VISITS) return null;
+    if (obj instanceof Node) return null;
     seen.add(obj);
-    const cmd = obj.addToPlaylistCommand;
-    if (cmd?.listType === 'PLAYLIST_EDIT_LIST_TYPE_QUEUE') return cmd;
-    for (const key of Object.keys(obj)) {
-      const found = findQueueCommand(obj[key], depth + 1, seen);
-      if (found) return found;
+    try {
+      const cmd = obj.addToPlaylistCommand;
+      if (cmd?.listType === 'PLAYLIST_EDIT_LIST_TYPE_QUEUE') return cmd;
+      for (const key of Object.keys(obj)) {
+        const found = findQueueCommand(obj[key], depth + 1, seen);
+        if (found) return found;
+      }
+    } catch {
+      /* exotic object / throwing getter: not ours */
     }
     return null;
   }
 
   function elementData(el) {
-    return [el.data, el.__data?.data, el.polymerController?.data, el.componentProps, el.props];
+    try {
+      return [el.data, el.__data?.data, el.polymerController?.data, el.componentProps, el.props];
+    } catch {
+      return [];
+    }
   }
 
   // Card whose 3-dot menu was opened last — fallback video id for menu items whose
@@ -157,10 +172,23 @@
     }
   }
 
+  // One press fires up to 6 events at the same element: inspect its data once.
+  const TARGET_TTL_MS = 1000;
+  const targetCache = new WeakMap(); // element -> { at, id }
+
   // Returns the video id if this event targets a native add-to-queue control, else null.
   function nativeQueueTarget(target) {
     const el = target?.closest?.(ACTION_EL);
     if (!el || el.closest('#daqueue-panel, .daq-thumb-actions')) return null;
+    const now = performance.now();
+    const hit = targetCache.get(el);
+    if (hit && now - hit.at < TARGET_TTL_MS) return hit.id;
+    const id = inspectQueueTarget(el);
+    targetCache.set(el, { at: now, id });
+    return id;
+  }
+
+  function inspectQueueTarget(el) {
     for (const data of elementData(el)) {
       const cmd = findQueueCommand(data);
       if (cmd) return ID_RE.test(cmd.videoId || '') ? cmd.videoId : cardVideoId(el) || lastCardVideoId;

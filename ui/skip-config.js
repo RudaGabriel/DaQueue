@@ -37,9 +37,22 @@
   };
 
   // settings.skip is stored partially; always read it through resolve().
+  const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+
+  // Anything malformed or unknown falls back to the defaults.
   function resolve(settings) {
-    const s = settings?.skip || {};
-    return { ...DEFAULTS, ...s, categories: { ...DEFAULTS.categories, ...(s.categories || {}) } };
+    const s = isObject(settings?.skip) ? settings.skip : {};
+    const stored = isObject(s.categories) ? s.categories : {};
+    const categories = {};
+    for (const id of Object.keys(DEFAULTS.categories)) {
+      const m = stored[id];
+      categories[id] = typeof m === 'string' && MODES.includes(m) ? m : DEFAULTS.categories[id];
+    }
+    return {
+      enabled: typeof s.enabled === 'boolean' ? s.enabled : DEFAULTS.enabled,
+      jumpAhead: typeof s.jumpAhead === 'boolean' ? s.jumpAhead : DEFAULTS.jumpAhead,
+      categories,
+    };
   }
 
   function category(id) {

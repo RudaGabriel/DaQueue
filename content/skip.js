@@ -16,7 +16,10 @@
   const ID_RE = /^[\w-]{11}$/;
   const SEL = {
     player: 'ytd-watch-flexy #movie_player',
-    progress: '.ytp-progress-bar .ytp-progress-list, .ytp-progress-bar',
+    // querySelector returns the first match in document order, and the parent comes before its
+    // .ytp-progress-list child — so the old two-part selector always resolved to .ytp-progress-bar.
+    // Kept as that single selector to leave the current look unchanged.
+    progress: '.ytp-progress-bar',
     // YouTube overlays in the bottom corners (fullscreen like/dislike/comment row, product badges).
     // Our buttons and notice are lifted above whatever of these is showing.
     obstaclesRight: '.ytp-overlay-bottom-right, .ytp-fullscreen-quick-actions',
@@ -28,19 +31,48 @@
   const END_GUARD = 0.25; // s — don't re-trigger right at a segment's end
   const NOTICE_MS = 5000;
   const JUMP_MIN_AHEAD = 10; // s — Jump ahead targets must be at least this far ahead
+  const SEEK_WINDOW_MS = 1500; // how long a seek we issued may still be "in flight"
+  const SEEK_TOLERANCE = 1.0; // s — |currentTime - target| for a `seeked` to count as ours
+  const PENDING_MARGIN = 0.5; // s — below target - margin we assume the skip's seek hasn't landed
+  const MARKER_RETRY_MS = 1000; // throttle for re-trying renderMarkers when the bar is missing
+  const SEGMENT_RETRY_MS = [5000, 15000, 45000]; // transient SponsorBlock failures
+  const HEATMAP_RETRY_MS = [1000, 3000, 6000, 10000];
 
   let cfg = SK.resolve();
   let videoId = null;
   let segments = [];
   let heat = [];
-  let heatRetried = false;
+  let heatAttempt = 0;
+  let heatTimer = null;
+  let segTimer = null;
+  let sponsorBlockSeen = false; // once SponsorBlock was seen on the page, it stays "installed"
   const allowed = new Set(); // segment UUIDs the user chose to watch
-  let ourSeek = false;
+  let ourSeek = null; // { target, until } — a seek we issued, waiting for its `seeked`
+  let pendingSkip = null; // { target, until } — a skip whose seek hasn't landed yet
+  let skipChain = []; // segments auto-skipped back to back (what one Undo reverts)
 
   const player = () => document.querySelector(SEL.player);
   const video = () => player()?.querySelector('video');
   const isAd = () => !!player()?.classList.contains('ad-showing');
-  const sponsorBlockInstalled = () => !!document.querySelector(SEL.sponsorBlock);
+  // The extension injects its elements only after it loads, so check on every call and memoise.
+  function sponsorBlockInstalled() {
+    if (sponsorBlockSeen) return true;
+    try {
+      if (document.querySelector(SEL.sponsorBlock)) sponsorBlockSeen = true;
+    } catch {
+      /* ignore */
+    }
+    return sponsorBlockSeen;
+  }
+  const isLive = () => video()?.duration === Infinity;
+  // False once the extension context is gone (reloaded/updated); retrying is pointless then.
+  function alive() {
+    try {
+      return !!chrome.runtime?.id;
+    } catch {
+      return false;
+    }
+  }
   const isWatchVideo = (target) => !!player()?.contains(target);
 
   function currentId() {
@@ -74,7 +106,8 @@
   // ---------- player overlay: Skip / Jump ahead buttons + "Skipped" notice ----------
 
   let actionsEl, skipBtn, jumpBtn, noticeEl, noticeTimer, markersEl;
-  let markersEmpty = false; // last render had nothing to draw
+  let markersPending = false; // last render couldn't draw (no bar/duration yet, or an ad) — retry
+  let lastRenderAt = 0;
   let shownSkip = null;
   let shownJumpTime = null;
 
@@ -137,6 +170,7 @@
 
   function hideNotice() {
     clearTimeout(noticeTimer);
+    skipChain = [];
     if (noticeEl) noticeEl.hidden = true;
   }
 
@@ -144,9 +178,14 @@
     if (!noticeEl) return;
     const undo = el('button', { class: 'daq-skip-undo', type: 'button', text: 'Undo' });
     undo.addEventListener('click', () => {
-      allowed.add(seg.uuid);
-      seek(seg.start);
+      // Undo reverts the whole chain of back-to-back skips, plus any other skippable segment
+      // that also covers the place we're returning to (overlapping segments).
+      const chain = skipChain.length ? skipChain.slice() : [seg];
+      const target = chain[0].start;
+      for (const s of chain) allowed.add(s.uuid);
+      for (const s of skippable()) if (s.start <= target && target < s.end) allowed.add(s.uuid);
       hideNotice();
+      seek(target);
     });
     noticeEl.replaceChildren(el('span', { text: `Skipped ${labelOf(seg).toLowerCase()}` }), undo);
     noticeEl.hidden = false;
@@ -159,7 +198,8 @@
   // Routed through bridge.js → player.seekTo(), the same path YouTube's own UI uses.
   function seek(time) {
     if (!video()) return;
-    ourSeek = true;
+    pendingSkip = null;
+    ourSeek = { target: time, until: performance.now() + SEEK_WINDOW_MS };
     window.postMessage({ source: 'daqueue', type: 'seek', time }, location.origin);
   }
 
@@ -167,7 +207,12 @@
     const v = video();
     if (!v) return;
     // Skipping an outro straight to the end lets DaQueue's auto-advance take over.
-    seek(isFinite(v.duration) ? Math.min(seg.end, v.duration) : seg.end);
+    const target = isFinite(v.duration) ? Math.min(seg.end, v.duration) : seg.end;
+    seek(target);
+    // Until the seek lands, timeupdate still reports a time inside the segment: don't skip twice.
+    pendingSkip = { target, until: performance.now() + SEEK_WINDOW_MS };
+    if (!(noticeEl && !noticeEl.hidden)) skipChain = [];
+    if (!skipChain.includes(seg)) skipChain.push(seg);
     showSkip(null);
     showNotice(seg);
   }
@@ -175,6 +220,7 @@
   // ---------- Jump ahead ----------
 
   function jumpTarget(t) {
+    if (sponsorBlockInstalled()) return null;
     const highlight = segments.find((s) => s.actionType === 'poi' && fresh(s) && s.start > t + 5);
     if (highlight) return { time: highlight.start, label: 'Jump to highlight' };
     if (heat.length < 3) return null;
@@ -192,16 +238,33 @@
 
   function tick() {
     if (currentId() !== videoId) load();
+    if (sponsorBlockInstalled()) {
+      // SponsorBlock showed up late: hand over completely.
+      dropMarkers();
+      showSkip(null);
+      showJump(null);
+      return;
+    }
     // YouTube rebuilds the progress bar (e.g. when chapters load), dropping our marks.
-    if (segments.length && (markersEl ? !markersEl.isConnected : !markersEmpty)) renderMarkers();
+    if (segments.length) {
+      if (markersEl) {
+        if (!markersEl.isConnected) renderMarkers();
+      } else if (markersPending && performance.now() - lastRenderAt >= MARKER_RETRY_MS) {
+        renderMarkers();
+      }
+    }
     const v = video();
-    if (!v || !videoId || isAd() || !ensureUI()) {
+    if (!v || !videoId || isAd() || !ensureUI() || isLive()) {
       showSkip(null);
       showJump(null);
       return;
     }
     layoutOverlay();
     const t = v.currentTime;
+    if (pendingSkip) {
+      if (performance.now() > pendingSkip.until || t >= pendingSkip.target - PENDING_MARGIN) pendingSkip = null;
+      else return; // our skip is still seeking
+    }
     let offer = null;
     for (const s of skippable()) {
       if (t < s.start || t >= s.end - END_GUARD || allowed.has(s.uuid)) continue;
@@ -218,27 +281,44 @@
 
   // ---------- progress-bar markers ----------
 
-  function renderMarkers() {
+  function dropMarkers() {
     markersEl?.remove();
     markersEl = null;
-    markersEmpty = false;
-    const bar = player()?.querySelector(SEL.progress);
+    markersPending = false;
+  }
+
+  const pct = (x) => Math.min(100, Math.max(0, x));
+
+  function renderMarkers() {
+    dropMarkers();
+    lastRenderAt = performance.now();
+    if (sponsorBlockInstalled()) return;
+    if (isAd()) {
+      markersPending = true; // the ad's duration/bar aren't ours to mark; redraw once it ends
+      return;
+    }
     const d = video()?.duration;
-    if (!bar || !d || !isFinite(d)) return;
+    if (d === Infinity) return; // live: nothing to mark
+    const bar = player()?.querySelector(SEL.progress);
+    if (!bar || !d || !isFinite(d)) {
+      markersPending = true;
+      return;
+    }
     const spans = [];
     for (const s of segments) {
+      if (!Number.isFinite(s.start) || !Number.isFinite(s.end)) continue;
       const cat = SK.category(s.category);
       if (!cat || !fresh(s)) continue;
       const isPoi = s.actionType === 'poi';
-      if (isPoi ? !cfg.jumpAhead || !cfg.enabled || sponsorBlockInstalled() : mode(s) === 'off') continue;
+      if (isPoi ? !cfg.jumpAhead || !cfg.enabled : mode(s) === 'off') continue;
       const span = el('span', { class: `daq-seg${isPoi ? ' daq-seg-poi' : ''}`, title: cat.label });
-      span.style.left = `${(s.start / d) * 100}%`;
-      if (!isPoi) span.style.width = `${((s.end - s.start) / d) * 100}%`;
+      const left = pct((s.start / d) * 100);
+      span.style.left = `${left}%`;
+      if (!isPoi) span.style.width = `${Math.min(pct(((s.end - s.start) / d) * 100), 100 - left)}%`;
       span.style.background = cat.color;
       spans.push(span);
     }
-    markersEmpty = !spans.length;
-    if (markersEmpty) return;
+    if (!spans.length) return; // nothing to draw — not a failure, no retry
     markersEl = el('div', { class: 'daq-seg-markers' }, spans);
     bar.append(markersEl);
   }
@@ -251,38 +331,81 @@
 
   const wanted = () => cfg.enabled || cfg.jumpAhead;
 
+  // Only well-formed segments get in; everything downstream assumes finite numbers.
+  function sanitize(list) {
+    if (!Array.isArray(list)) return [];
+    return list.filter(
+      (s) =>
+        s &&
+        typeof s === 'object' &&
+        Number.isFinite(s.start) &&
+        Number.isFinite(s.end) &&
+        (s.actionType !== 'skip' || s.end > s.start)
+    );
+  }
+
+  function applySegments(result) {
+    segments = sanitize(result);
+    renderMarkers();
+    tick();
+  }
+
+  // null/undefined = transient failure (network, 5xx, 429): try again a few times, same video only.
+  function scheduleSegmentRetry(id, n) {
+    if (n >= SEGMENT_RETRY_MS.length || videoId !== id || !alive()) return;
+    clearTimeout(segTimer);
+    segTimer = setTimeout(async () => {
+      segTimer = null;
+      if (videoId !== id || !alive()) return;
+      const result = await send({ type: 'segments', id });
+      if (videoId !== id) return;
+      if (result == null) scheduleSegmentRetry(id, n + 1);
+      else applySegments(result);
+    }, SEGMENT_RETRY_MS[n]);
+  }
+
   async function load() {
     const id = currentId();
     if (id === videoId) return;
     videoId = id;
+    clearTimeout(heatTimer);
+    clearTimeout(segTimer);
+    heatTimer = segTimer = null;
     segments = [];
     heat = [];
-    heatRetried = false;
+    heatAttempt = 0;
     allowed.clear();
-    markersEl?.remove();
-    markersEl = null;
-    markersEmpty = false;
+    ourSeek = null;
+    pendingSkip = null;
+    lastRenderAt = 0;
+    dropMarkers();
     showSkip(null);
     showJump(null);
-    hideNotice();
+    hideNotice(); // also resets the skip chain
     if (!id || !wanted()) return; // both features off → no SponsorBlock request at all
     requestHeatmap(id);
     const result = await send({ type: 'segments', id });
     if (videoId !== id) return; // navigated away meanwhile
-    segments = Array.isArray(result) ? result : [];
-    renderMarkers();
-    tick();
+    if (result == null) {
+      scheduleSegmentRetry(id, 0);
+      return;
+    }
+    applySegments(result);
   }
 
   window.addEventListener('message', (e) => {
     if (e.source !== window || e.data?.source !== 'daqueue-bridge' || e.data.type !== 'heatmap') return;
     if (e.data.videoId !== videoId) return;
     heat = Array.isArray(e.data.markers) ? e.data.markers : [];
-    // Page data can land after navigation finishes — ask once more.
-    if (!heat.length && !heatRetried) {
-      heatRetried = true;
+    clearTimeout(heatTimer);
+    heatTimer = null;
+    // Page data can land after navigation finishes — ask again a few times, with growing gaps.
+    if (!heat.length && heatAttempt < HEATMAP_RETRY_MS.length) {
       const id = videoId;
-      setTimeout(() => videoId === id && requestHeatmap(id), 2000);
+      heatTimer = setTimeout(() => {
+        heatTimer = null;
+        if (videoId === id && !heat.length) requestHeatmap(id);
+      }, HEATMAP_RETRY_MS[heatAttempt++]);
     }
   });
 
@@ -293,13 +416,16 @@
     'seeked',
     (e) => {
       if (!isWatchVideo(e.target)) return;
-      if (ourSeek) {
-        ourSeek = false;
-        return;
-      }
-      // The user sought into a segment: let it play.
       const t = e.target.currentTime;
-      for (const s of skippable()) if (t >= s.start && t < s.end) allowed.add(s.uuid);
+      if (ourSeek) {
+        const mine = performance.now() <= ourSeek.until && Math.abs(t - ourSeek.target) < SEEK_TOLERANCE;
+        if (performance.now() > ourSeek.until || mine) ourSeek = null; // expired or consumed
+        if (mine) return;
+      }
+      // The user sought into a segment: let it play (ads have their own timeline, so not then).
+      if (!isAd()) {
+        for (const s of skippable()) if (t >= s.start && t < s.end) allowed.add(s.uuid);
+      }
       tick();
     },
     true
@@ -307,16 +433,28 @@
   for (const type of ['loadedmetadata', 'durationchange']) {
     document.addEventListener(type, (e) => isWatchVideo(e.target) && renderMarkers(), true);
   }
-  document.addEventListener('yt-navigate-finish', load);
+  document.addEventListener('yt-navigate-finish', () => {
+    if (currentId() === videoId) {
+      // Same video (load() would return early): the heatmap may simply not have been ready before.
+      if (videoId && wanted() && !heat.length) requestHeatmap(videoId);
+      return;
+    }
+    load();
+  });
   // Fullscreen swaps in YouTube's quick-action row; re-place once its layout has settled.
   document.addEventListener('fullscreenchange', () => setTimeout(layoutOverlay, 300));
   window.addEventListener('resize', layoutOverlay);
 
   // Settings first, so a user who turned everything off never triggers a lookup.
-  chrome.storage.local.get('settings').then(({ settings }) => {
-    cfg = SK.resolve(settings);
-    load();
-  });
+  chrome.storage.local
+    .get('settings')
+    .then(({ settings }) => {
+      cfg = SK.resolve(settings);
+      load();
+    })
+    .catch(() => {
+      /* context invalidated: nothing to do until the tab is reloaded */
+    });
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local' || !changes.settings) return;
     const wasWanted = wanted();
