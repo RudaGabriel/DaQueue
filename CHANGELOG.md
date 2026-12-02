@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.1.0
+
+### Added
+- **English and Portuguese.** The whole interface (queue panel, popup, thumbnail buttons, skip buttons and notices, right-click menus, messages) follows your browser's language: Portuguese for any Portuguese variant, English otherwise. The extension's description in `chrome://extensions` is translated too.
+- YouTube's own "Add to queue" menu item is also taken over when YouTube is in Portuguese ("Adicionar à fila"), even where its data can't be read.
+- Automated checks for contributors: `npm run qualidade` runs ESLint, the project checks, the translation tests and an end-to-end browser test in both languages.
+
+### Fixed
+- With the SponsorBlock extension installed, **Jump ahead** keeps working again, as documented (only skipping and progress-bar marks step aside). 2.0.2 had hidden it too.
+- Right-click menus are recreated at browser startup, so they follow a change of browser language.
+
 ## 2.0.2
 
 ### Fixed

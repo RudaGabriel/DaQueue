@@ -1,8 +1,9 @@
 {
   "manifest_version": 3,
   "name": "DaQueue",
-  "version": "2.0.2",
-  "description": "Persistent, reorderable video queue for YouTube, plus sponsor and segment skipping.",
+  "version": "2.1.0",
+  "description": "__MSG_extDescription__",
+  "default_locale": "en",
   "minimum_chrome_version": "111",
   "homepage_url": "https://github.com/abhiramkunnath/DaQueue",
   "permissions": [
@@ -23,6 +24,7 @@
         "*://www.youtube.com/*"
       ],
       "js": [
+        "ui/i18n.js",
         "ui/queue-view.js",
         "ui/skip-config.js",
         "content/content.js",
@@ -60,7 +62,7 @@
       "suggested_key": {
         "default": "Alt+Shift+N"
       },
-      "description": "Play next video in queue"
+      "description": "__MSG_cmdPlayNext__"
     }
   },
   "icons": {

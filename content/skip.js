@@ -12,6 +12,7 @@
 
   const SK = window.DaQueueSkip;
   const { el, icon } = window.DaQueueUI;
+  const { t } = window.DaQueueI18n;
 
   const ID_RE = /^[\w-]{11}$/;
   const SEL = {
@@ -101,7 +102,7 @@
   }
 
   const skippable = () => segments.filter((s) => s.actionType === 'skip' && s.end > s.start && fresh(s));
-  const labelOf = (seg) => SK.category(seg.category)?.label || 'segment';
+  const labelOf = (seg) => SK.category(seg.category)?.label || t('skip.segmento');
 
   // ---------- player overlay: Skip / Jump ahead buttons + "Skipped" notice ----------
 
@@ -156,7 +157,7 @@
     if (!skipBtn || seg === shownSkip) return;
     shownSkip = seg;
     skipBtn.hidden = !seg;
-    if (seg) skipBtn.replaceChildren(el('span', { text: `Skip ${labelOf(seg).toLowerCase()}` }), icon('next'));
+    if (seg) skipBtn.replaceChildren(el('span', { text: t('skip.pular', { categoria: labelOf(seg).toLowerCase() }) }), icon('next'));
   }
 
   function showJump(target) {
@@ -176,7 +177,7 @@
 
   function showNotice(seg) {
     if (!noticeEl) return;
-    const undo = el('button', { class: 'daq-skip-undo', type: 'button', text: 'Undo' });
+    const undo = el('button', { class: 'daq-skip-undo', type: 'button', text: t('skip.desfazer') });
     undo.addEventListener('click', () => {
       // Undo reverts the whole chain of back-to-back skips, plus any other skippable segment
       // that also covers the place we're returning to (overlapping segments).
@@ -187,7 +188,7 @@
       hideNotice();
       seek(target);
     });
-    noticeEl.replaceChildren(el('span', { text: `Skipped ${labelOf(seg).toLowerCase()}` }), undo);
+    noticeEl.replaceChildren(el('span', { text: t('skip.pulado', { categoria: labelOf(seg).toLowerCase() }) }), undo);
     noticeEl.hidden = false;
     clearTimeout(noticeTimer);
     noticeTimer = setTimeout(hideNotice, NOTICE_MS);
@@ -219,17 +220,16 @@
 
   // ---------- Jump ahead ----------
 
-  function jumpTarget(t) {
-    if (sponsorBlockInstalled()) return null;
-    const highlight = segments.find((s) => s.actionType === 'poi' && fresh(s) && s.start > t + 5);
-    if (highlight) return { time: highlight.start, label: 'Jump to highlight' };
+  function jumpTarget(agora) {
+    const highlight = segments.find((s) => s.actionType === 'poi' && fresh(s) && s.start > agora + 5);
+    if (highlight) return { time: highlight.start, label: t('skip.irDestaque') };
     if (heat.length < 3) return null;
-    const here = heat.find((m) => t >= m.start && t < m.start + m.dur)?.v ?? 0;
+    const here = heat.find((m) => agora >= m.start && agora < m.start + m.dur)?.v ?? 0;
     for (let i = 1; i < heat.length - 1; i++) {
       const m = heat[i];
-      if (m.start < t + JUMP_MIN_AHEAD) continue;
+      if (m.start < agora + JUMP_MIN_AHEAD) continue;
       const isPeak = m.v >= heat[i - 1].v && m.v >= heat[i + 1].v;
-      if (isPeak && m.v >= 0.5 && m.v >= here + 0.15) return { time: m.start, label: 'Jump ahead' };
+      if (isPeak && m.v >= 0.5 && m.v >= here + 0.15) return { time: m.start, label: t('skip.avancar') };
     }
     return null;
   }
@@ -239,14 +239,11 @@
   function tick() {
     if (currentId() !== videoId) load();
     if (sponsorBlockInstalled()) {
-      // SponsorBlock showed up late: hand over completely.
-      dropMarkers();
-      showSkip(null);
-      showJump(null);
-      return;
-    }
-    // YouTube rebuilds the progress bar (e.g. when chapters load), dropping our marks.
-    if (segments.length) {
+      // A extensão SponsorBlock apareceu (talvez depois de nós): ela cuida dos pulos e das
+      // marcas. O botão "Jump ahead" continua, como diz o README. mode() já devolve 'off'.
+      if (markersEl || markersPending) dropMarkers();
+    } else if (segments.length) {
+      // YouTube rebuilds the progress bar (e.g. when chapters load), dropping our marks.
       if (markersEl) {
         if (!markersEl.isConnected) renderMarkers();
       } else if (markersPending && performance.now() - lastRenderAt >= MARKER_RETRY_MS) {
@@ -260,14 +257,14 @@
       return;
     }
     layoutOverlay();
-    const t = v.currentTime;
+    const agora = v.currentTime;
     if (pendingSkip) {
-      if (performance.now() > pendingSkip.until || t >= pendingSkip.target - PENDING_MARGIN) pendingSkip = null;
+      if (performance.now() > pendingSkip.until || agora >= pendingSkip.target - PENDING_MARGIN) pendingSkip = null;
       else return; // our skip is still seeking
     }
     let offer = null;
     for (const s of skippable()) {
-      if (t < s.start || t >= s.end - END_GUARD || allowed.has(s.uuid)) continue;
+      if (agora < s.start || agora >= s.end - END_GUARD || allowed.has(s.uuid)) continue;
       const m = mode(s);
       if (m === 'auto') {
         skip(s);
@@ -276,7 +273,7 @@
       if (m === 'button' && !offer) offer = s;
     }
     showSkip(offer);
-    showJump(cfg.jumpAhead ? jumpTarget(t) : null);
+    showJump(cfg.jumpAhead ? jumpTarget(agora) : null);
   }
 
   // ---------- progress-bar markers ----------
@@ -416,15 +413,15 @@
     'seeked',
     (e) => {
       if (!isWatchVideo(e.target)) return;
-      const t = e.target.currentTime;
+      const agora = e.target.currentTime;
       if (ourSeek) {
-        const mine = performance.now() <= ourSeek.until && Math.abs(t - ourSeek.target) < SEEK_TOLERANCE;
+        const mine = performance.now() <= ourSeek.until && Math.abs(agora - ourSeek.target) < SEEK_TOLERANCE;
         if (performance.now() > ourSeek.until || mine) ourSeek = null; // expired or consumed
         if (mine) return;
       }
       // The user sought into a segment: let it play (ads have their own timeline, so not then).
       if (!isAd()) {
-        for (const s of skippable()) if (t >= s.start && t < s.end) allowed.add(s.uuid);
+        for (const s of skippable()) if (agora >= s.start && agora < s.end) allowed.add(s.uuid);
       }
       tick();
     },

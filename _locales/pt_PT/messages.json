@@ -1,0 +1,10 @@
+{
+  "extDescription": {
+    "message": "Fila de vídeos persistente e reordenável para o YouTube, com pulo de patrocínios e outros trechos.",
+    "description": "Descrição exibida na lista de extensões e na loja."
+  },
+  "cmdPlayNext": {
+    "message": "Tocar o próximo vídeo da fila",
+    "description": "Descrição do atalho de teclado."
+  }
+}

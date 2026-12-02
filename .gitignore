@@ -9,3 +9,9 @@ desktop.ini
 *.zip
 *.crx
 *.pem
+
+# Dependências de desenvolvimento (npm install)
+node_modules/
+
+# Capturas geradas pelos testes de navegador
+testes/navegador/capturas/

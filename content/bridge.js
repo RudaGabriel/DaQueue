@@ -113,7 +113,7 @@
             dur: +k?.durationMillis / 1000,
             v: +k?.intensityScoreNormalized || 0,
           }))
-          .filter((m) => Number.isFinite(m.start) && Number.isFinite(m.dur) && m.dur > 0);
+          .filter((marcador) => Number.isFinite(marcador.start) && Number.isFinite(marcador.dur) && marcador.dur > 0);
       }
     }
     return [];
@@ -195,7 +195,7 @@
     }
     // Language-dependent fallback for markup whose data we can't read.
     const label = (el.getAttribute('aria-label') || el.textContent || '').trim();
-    if (/^add to queue$/i.test(label)) return cardVideoId(el) || lastCardVideoId;
+    if (/^(add to queue|adicionar à fila)$/i.test(label)) return cardVideoId(el) || lastCardVideoId;
     return null;
   }
 
