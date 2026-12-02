@@ -71,9 +71,9 @@ A fila nativa do YouTube desaparece quando você fecha a guia e existe apenas no
 
 O ProQueue ainda não está na Chrome Web Store. Instale-o como extensão não empacotada:
 
-1. Baixe o arquivo **ProQueue-vX.Y.Z.zip** da [versão mais recente](https://github.com/RudaGabriel/DaQueue/releases/latest) e descompacte-o. O pacote contém somente os arquivos necessários para a instalação. Ou clone o repositório:
+1. Baixe o arquivo **ProQueue-vX.Y.Z.zip** da [versão mais recente](https://github.com/RudaGabriel/ProQueue/releases/latest) e descompacte-o. O pacote contém somente os arquivos necessários para a instalação. Ou clone o repositório:
    ```sh
-   git clone https://github.com/RudaGabriel/DaQueue.git
+   git clone https://github.com/RudaGabriel/ProQueue.git
    ```
 2. Abra `chrome://extensions` no Chrome.
 3. Ative o **Modo do desenvolvedor** (canto superior direito).
