@@ -1,4 +1,4 @@
-// Content script do DaQueue (isolated world). A interface da fila em si fica em
+// Content script do ProQueue (isolated world). A interface da fila em si fica em
 // ui/queue-view.js (compartilhada com o popup da barra de ferramentas); este arquivo cuida das partes do YouTube:
 // - botões "adicionar à fila" / "tocar em seguida" nas miniaturas de vídeos
 // - monta a visão da fila acima das recomendações nas páginas de vídeo
@@ -6,14 +6,14 @@
 // - responde ao popup (reproduzindo agora, play/pause, navegação) e registra o tema do YouTube
 (() => {
   'use strict';
-  if (window.__daqueueLoaded) return;
-  window.__daqueueLoaded = true;
+  if (window.__proqueueLoaded) return;
+  window.__proqueueLoaded = true;
 
-  const { el, icon, toast, createQueueView } = window.DaQueueUI;
-  const { t } = window.DaQueueI18n;
+  const { el, icon, toast, createQueueView } = window.ProQueueUI;
+  const { t } = window.ProQueueI18n;
 
   const ID_RE = /^[\w-]{11}$/;
-  const DEFAULT_SETTINGS = { autoAdvance: true, collapsed: false };
+  const { PADROES: DEFAULT_SETTINGS, normalizar: normalizarConfig } = window.ProQueueConfig;
   // A marcação do YouTube muda com frequência — mantenha todos os seletores aqui.
   const SEL = {
     thumbLink: 'a[href*="/watch?v="]',
@@ -26,6 +26,8 @@
       'ytd-rich-item-renderer, ytd-video-renderer, ytd-compact-video-renderer, ytd-grid-video-renderer, ' +
       'ytd-playlist-video-renderer, ytd-playlist-panel-video-renderer, yt-lockup-view-model',
     rendererTitle: '#video-title, h3',
+    // Botão "Cancelar" da reprodução automática do próprio YouTube, no fim do vídeo.
+    autonavCancel: '.ytp-autonav-endscreen-upnext-cancel-button',
   };
 
   let queue = [];
@@ -87,7 +89,7 @@
       return await chrome.runtime.sendMessage(msg);
     } catch (err) {
       if (!alive() || String(err).includes('context invalidated')) markDead();
-      else console.warn('[DaQueue]', err);
+      else console.warn('[ProQueue]', err);
       return undefined;
     }
   }
@@ -110,7 +112,7 @@
   function navigate(id) {
     clearTimeout(fallbackTimer);
     const startHref = location.href;
-    window.postMessage({ source: 'daqueue', type: 'navigate', videoId: id }, location.origin);
+    window.postMessage({ source: 'proqueue', type: 'navigate', videoId: id }, location.origin);
     fallbackTimer = setTimeout(() => {
       fallbackTimer = null;
       if (location.href === startHref && currentVideoId() !== id) location.assign(`/watch?v=${id}`);
@@ -165,14 +167,14 @@
     for (const link of document.querySelectorAll(`${SEL.thumbLink}:not([data-daq])`)) {
       if (!link.querySelector('img')) continue;
       link.dataset.daq = '1';
-      link.classList.add('daq-thumb-host');
+      link.classList.add('pq-thumb-host');
       // Empilhados como os botões de passagem do mouse do YouTube; os rótulos deslizam ao passar o mouse.
       const thumbBtn = (action, iconName, label) =>
-        el('button', { class: 'daq-add-btn', type: 'button', 'data-action': action, 'aria-label': label }, [
+        el('button', { class: 'pq-add-btn', type: 'button', 'data-action': action, 'aria-label': label }, [
           icon(iconName),
-          el('span', { class: 'daq-add-label', text: label }),
+          el('span', { class: 'pq-add-label', text: label }),
         ]);
-      const actions = el('div', { class: 'daq-thumb-actions' }, [
+      const actions = el('div', { class: 'pq-thumb-actions' }, [
         thumbBtn('add', 'queueAdd', t('pagina.adicionarFila')),
         thumbBtn('next', 'playNext', t('pagina.tocarSeguinte')),
       ]);
@@ -180,7 +182,7 @@
       actions.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopImmediatePropagation();
-        const btn = e.target.closest('.daq-add-btn');
+        const btn = e.target.closest('.pq-add-btn');
         if (!btn) return;
         // Lê o href no momento do clique — o YouTube reaproveita os nós DOM dos renderizadores.
         const renderer = link.closest(SEL.renderer);
@@ -298,7 +300,90 @@
     const vid = currentVideoId();
     if (!vid || advancedFor === vid || !atContentEnd()) return;
     advancedFor = vid;
-    playNext();
+    if (settings.advanceDelay > 0) startCountdown(vid, settings.advanceDelay);
+    else playNext();
+  }
+
+  // ---------- contagem antes de avançar (opção "Contagem antes de avançar") ----------
+  // Aparece sobre o player (visível também em tela cheia), com "Tocar agora" e "Cancelar".
+  // É cancelada por navegação, por o usuário voltar a tocar ou buscar no vídeo, por a fila
+  // esvaziar ou por o avanço automático ser desligado.
+  let countdown = null; // { vid, timer, el }
+
+  function cancelCountdown() {
+    if (!countdown) return;
+    clearInterval(countdown.timer);
+    countdown.el.remove();
+    countdown = null;
+  }
+
+  function startCountdown(vid, segundos) {
+    cancelCountdown();
+    const player = document.querySelector(SEL.watchPlayer);
+    const proximo = queue[0];
+    if (!player || !proximo) {
+      playNext();
+      return;
+    }
+    // Impede que a reprodução automática do próprio YouTube navegue durante a contagem.
+    try {
+      document.querySelector(SEL.autonavCancel)?.click();
+    } catch {
+      /* botão ausente ou diferente nesta versão do YouTube */
+    }
+    const texto = el('span', { class: 'pq-countdown-texto' });
+    const agora = el('button', { class: 'pq-countdown-btn pq-countdown-agora', type: 'button', text: t('pagina.tocarAgora') });
+    const cancelar = el('button', { class: 'pq-countdown-btn', type: 'button', text: t('pagina.cancelar') });
+    const caixa = el('div', { class: 'pq-countdown', role: 'status' }, [texto, el('div', { class: 'pq-countdown-acoes' }, [agora, cancelar])]);
+    // Cliques na caixa não chegam ao player (que pausaria ou entraria em tela cheia).
+    for (const tipo of ['pointerdown', 'mousedown', 'mouseup', 'click', 'dblclick']) {
+      caixa.addEventListener(tipo, (e) => e.stopPropagation());
+    }
+    let restante = segundos;
+    const atualizar = () => {
+      texto.textContent = t('pagina.contagem', { s: restante, titulo: proximo.title || proximo.id });
+    };
+    atualizar();
+    const timer = setInterval(() => {
+      if (dead || currentVideoId() !== vid || !settings.autoAdvance || !queue.length) {
+        cancelCountdown();
+        return;
+      }
+      restante -= 1;
+      if (restante > 0) {
+        atualizar();
+        return;
+      }
+      cancelCountdown();
+      playNext();
+    }, 1000);
+    countdown = { vid, timer, el: caixa };
+    agora.addEventListener('click', () => {
+      cancelCountdown();
+      playNext();
+    });
+    cancelar.addEventListener('click', cancelCountdown); // advancedFor continua: não avança mais neste vídeo
+    player.append(caixa);
+  }
+
+  // O usuário voltou a tocar ou buscou no vídeo: cancela a contagem e permite avançar de novo
+  // quando ele terminar outra vez.
+  for (const tipo of ['play', 'seeking']) {
+    document.addEventListener(
+      tipo,
+      (e) => {
+        if (!isWatchVideo(e.target)) return;
+        if (countdown) {
+          cancelCountdown();
+          advancedFor = null;
+          return;
+        }
+        // Depois de um "Cancelar", voltar a tocar ou buscar para longe do fim reativa o avanço
+        // para quando o vídeo terminar de novo.
+        if (advancedFor && advancedFor === currentVideoId() && !atContentEnd()) advancedFor = null;
+      },
+      true
+    );
   }
 
   function isWatchVideo(target) {
@@ -327,7 +412,7 @@
   window.addEventListener(
     'click',
     (e) => {
-      if (dead || !queue.length || !e.target.closest?.(SEL.nextButton)) return;
+      if (dead || !takeover() || !queue.length || !e.target.closest?.(SEL.nextButton)) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       playNext();
@@ -339,7 +424,7 @@
   window.addEventListener(
     'keydown',
     (e) => {
-      if (dead || !queue.length || !e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
+      if (dead || !takeover() || !queue.length || !e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
       if (typeof e.key !== 'string' || e.key.toLowerCase() !== 'n') return;
       // composedPath: o alvo real, mesmo dentro de shadow DOM (o e.target redirecionado engana).
       const target = (e.composedPath?.()[0]) || e.target;
@@ -353,12 +438,18 @@
   );
 
   // bridge.js (mundo principal) trata as teclas de mídia e o "Adicionar à fila" nativo e responde de volta.
+  // Opção "Assumir o próximo do YouTube": desligada, o botão ⏭, o Shift+N e as teclas de
+  // mídia continuam com o YouTube mesmo com vídeos na fila.
+  function takeover() {
+    return settings.takeover !== false;
+  }
+
   function syncBridge() {
-    window.postMessage({ source: 'daqueue', type: 'state', hasQueue: queue.length > 0 }, location.origin);
+    window.postMessage({ source: 'proqueue', type: 'state', hasQueue: queue.length > 0 && takeover() }, location.origin);
   }
 
   window.addEventListener('message', (e) => {
-    if (dead || e.source !== window || e.data?.source !== 'daqueue-bridge') return;
+    if (dead || e.source !== window || e.data?.source !== 'proqueue-bridge') return;
     const videoId = typeof e.data.videoId === 'string' ? e.data.videoId : null;
     if (e.data.type === 'playNext') playNext();
     else if (e.data.type === 'ended' && (!videoId || videoId === currentVideoId())) requestAdvance();
@@ -390,11 +481,14 @@
 
   function pushState() {
     syncBridge();
+    // Opção "Botões nas miniaturas": o CSS esconde os botões quando o atributo existe.
+    document.documentElement.toggleAttribute('data-pq-sem-miniaturas', settings.thumbButtons === false);
+    if (countdown && (!settings.autoAdvance || !queue.length)) cancelCountdown();
     view?.setState({ queue, settings });
   }
 
   const asQueue = (q) => (Array.isArray(q) ? q.filter((v) => v && ID_RE.test(v.id || '')) : []);
-  const asSettings = (s) => ({ ...DEFAULT_SETTINGS, ...(s && typeof s === 'object' ? s : {}) });
+  const asSettings = (s) => normalizarConfig(s);
 
   async function loadState(retries = 3) {
     if (dead) return;
@@ -410,7 +504,7 @@
     } catch (err) {
       // o acesso ao storage.session é concedido pelo service worker na inicialização — pode demorar na primeira carga.
       if (retries > 0) setTimeout(() => loadState(retries - 1), 1000);
-      else console.warn('[DaQueue]', err);
+      else console.warn('[ProQueue]', err);
     }
   }
   loadState();
@@ -477,7 +571,7 @@
         try {
           job();
         } catch (err) {
-          console.warn('[DaQueue]', err);
+          console.warn('[ProQueue]', err);
         }
       }
     }, 400);
@@ -487,6 +581,7 @@
   document.addEventListener('yt-navigate-finish', () => {
     advancedFor = null;
     cancelAdvance();
+    cancelCountdown();
     unlockNav();
     schedule();
   });

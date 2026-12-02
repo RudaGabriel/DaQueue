@@ -1,11 +1,11 @@
 {
   "manifest_version": 3,
-  "name": "DaQueue",
-  "version": "2.1.1",
+  "name": "ProQueue",
+  "version": "2.2.0",
   "description": "__MSG_extDescription__",
   "default_locale": "en",
   "minimum_chrome_version": "111",
-  "homepage_url": "https://github.com/abhiramkunnath/DaQueue",
+  "homepage_url": "https://github.com/RudaGabriel/DaQueue",
   "permissions": [
     "storage",
     "contextMenus"
@@ -25,6 +25,7 @@
       ],
       "js": [
         "ui/i18n.js",
+        "ui/configuracoes.js",
         "ui/queue-view.js",
         "ui/skip-config.js",
         "content/content.js",
@@ -49,10 +50,11 @@
     }
   ],
   "action": {
-    "default_title": "DaQueue",
+    "default_title": "ProQueue",
     "default_popup": "popup/popup.html",
     "default_icon": {
       "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
       "48": "icons/icon48.png",
       "128": "icons/icon128.png"
     }
@@ -67,6 +69,7 @@
   },
   "icons": {
     "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
   }

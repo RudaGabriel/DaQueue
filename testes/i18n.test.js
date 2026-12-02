@@ -1,4 +1,4 @@
-// DaQueue — testes/i18n.test.js
+// ProQueue — testes/i18n.test.js
 // Dicionário de textos (pt-BR e en-US) e escolha do idioma.
 // Uso: node --test  (ou npm test)
 'use strict';
@@ -11,7 +11,7 @@ const path = require('node:path');
 const RAIZ = path.join(__dirname, '..');
 // No Node, o i18n grava em globalThis (não há window).
 require(path.join(RAIZ, 'ui', 'i18n.js'));
-const I18N = globalThis.DaQueueI18n;
+const I18N = globalThis.ProQueueI18n;
 const PT = I18N.DICIONARIOS['pt-BR'];
 const EN = I18N.DICIONARIOS['en-US'];
 
@@ -84,7 +84,7 @@ test('marcadores não são lidos do protótipo', () => {
 });
 
 test('toda chave do dicionário é usada no código', () => {
-  const arquivos = ['background.js', 'content/content.js', 'content/skip.js', 'ui/queue-view.js', 'ui/skip-config.js', 'popup/popup.js'];
+  const arquivos = ['background.js', 'content/content.js', 'content/skip.js', 'ui/queue-view.js', 'ui/skip-config.js', 'popup/popup.js', 'popup/opcoes.js'];
   const codigo = arquivos.map((a) => fs.readFileSync(path.join(RAIZ, a), 'utf8')).join('\n');
   for (const chave of Object.keys(PT)) {
     // Chaves de categoria são montadas a partir do id (categoria.<id>.rotulo/desc).
@@ -95,7 +95,7 @@ test('toda chave do dicionário é usada no código', () => {
 });
 
 test('toda chave citada no código existe no dicionário', () => {
-  const arquivos = ['background.js', 'content/content.js', 'content/skip.js', 'ui/queue-view.js', 'ui/skip-config.js', 'popup/popup.js'];
+  const arquivos = ['background.js', 'content/content.js', 'content/skip.js', 'ui/queue-view.js', 'ui/skip-config.js', 'popup/popup.js', 'popup/opcoes.js'];
   for (const arquivo of arquivos) {
     const codigo = fs.readFileSync(path.join(RAIZ, arquivo), 'utf8');
     for (const [, chave] of codigo.matchAll(/\bt\(\s*'([\w.]+)'/g)) {
@@ -106,9 +106,9 @@ test('toda chave citada no código existe no dicionário', () => {
 
 test('toda categoria de segmento tem rótulo e descrição nos dois idiomas', () => {
   globalThis.window = globalThis; // skip-config.js grava em window
-  delete globalThis.DaQueueSkip;
+  delete globalThis.ProQueueSkip;
   require(path.join(RAIZ, 'ui', 'skip-config.js'));
-  const SK = globalThis.DaQueueSkip;
+  const SK = globalThis.ProQueueSkip;
   for (const cat of SK.CATEGORIES) {
     for (const sufixo of ['rotulo', 'desc']) {
       const chave = `categoria.${cat.id}.${sufixo}`;

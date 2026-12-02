@@ -7,12 +7,15 @@
 (async () => {
   'use strict';
 
-  const { el, icon, toast, createQueueView } = window.DaQueueUI;
-  const { t } = window.DaQueueI18n;
+  const { el, icon, toast, createQueueView } = window.ProQueueUI;
+  const { t } = window.ProQueueI18n;
   // Idioma do documento do popup (pt-BR ou en-US), igual ao da interface.
-  document.documentElement.lang = window.DaQueueI18n.idioma;
+  document.documentElement.lang = window.ProQueueI18n.idioma;
   const YT = 'https://www.youtube.com';
-  const DEFAULT_SETTINGS = { autoAdvance: true, collapsed: false };
+  const { normalizar: normalizarConfig } = window.ProQueueConfig;
+  // Aberto numa guia (ex.: para importar), e não no balão da barra de ferramentas.
+  const emAba = !!(await chrome.tabs.getCurrent().catch(() => null));
+  const parametros = new URLSearchParams(location.search);
 
   // ---- tema: acompanha o último tema visto no YouTube; senão, o do sistema ----
   function applyTheme(ytTheme) {
@@ -47,7 +50,7 @@
   }
 
   // ---- visualização ----
-  const openYouTube = el('button', { class: 'daq-pill', type: 'button' }, [icon('play'), el('span', { text: t('popup.abrirYouTube') })]);
+  const openYouTube = el('button', { class: 'pq-pill', type: 'button' }, [icon('play'), el('span', { text: t('popup.abrirYouTube') })]);
   openYouTube.addEventListener('click', () => {
     chrome.tabs.create({ url: `${YT}/`, windowId: win.id });
     window.close();
@@ -63,7 +66,7 @@
     try {
       await task();
     } catch (err) {
-      console.warn('[DaQueue]', err);
+      console.warn('[ProQueue]', err);
       toast(t('popup.erroReproduzir'));
     } finally {
       playing = false;
@@ -100,16 +103,26 @@
   // Estilo da página de canal do YouTube: abas de texto com sublinhado deslizante. Ao trocar, os painéis
   // deslizam ou fazem cross-fade, e a altura do popup anima entre os tamanhos naturais dos dois painéis.
   const skipUI = buildSkipSettings((skip) => send({ type: 'setSettings', patch: { skip } }));
-  const TABS = [['queue', t('popup.abaFila')], ['skip', t('popup.abaPular')]];
-  const tabBar = el('div', { class: 'daq-tabs', role: 'tablist' });
-  const indicator = el('div', { class: 'daq-tab-indicator', 'aria-hidden': 'true' });
+  const opcoesUI = window.ProQueueOpcoes.criar({
+    send,
+    toast,
+    emAba,
+    lerFila: async () => {
+      const { queue: fila } = await chrome.storage[queueArea].get('queue');
+      return Array.isArray(fila) ? fila : [];
+    },
+  });
+  const TABS = [['queue', t('popup.abaFila')], ['skip', t('popup.abaPular')], ['opcoes', t('popup.abaOpcoes')]];
+  const tabBar = el('div', { class: 'pq-tabs', role: 'tablist' });
+  const indicator = el('div', { class: 'pq-tab-indicator', 'aria-hidden': 'true' });
   const panes = {
-    queue: el('div', { class: 'daq-pane', role: 'tabpanel' }, view.el),
-    skip: el('div', { class: 'daq-pane', role: 'tabpanel' }, skipUI.el),
+    queue: el('div', { class: 'pq-pane', role: 'tabpanel' }, view.el),
+    skip: el('div', { class: 'pq-pane', role: 'tabpanel' }, skipUI.el),
+    opcoes: el('div', { class: 'pq-pane', role: 'tabpanel' }, opcoesUI.el),
   };
-  const panesEl = el('div', { class: 'daq-panes' }, [panes.queue, panes.skip]);
+  const panesEl = el('div', { class: 'pq-panes' }, Object.values(panes));
   for (const [id, label] of TABS) {
-    const tab = el('button', { class: 'daq-tab', type: 'button', role: 'tab', 'data-tab': id, text: label });
+    const tab = el('button', { class: 'pq-tab', type: 'button', role: 'tab', 'data-tab': id, text: label });
     tab.addEventListener('click', () => selectTab(id));
     tabBar.append(tab);
   }
@@ -123,7 +136,7 @@
   let settle = null; // conclui imediatamente uma troca em andamento
 
   function placeIndicator(animate) {
-    const tab = tabBar.querySelector('.daq-tab[aria-selected="true"]');
+    const tab = tabBar.querySelector('.pq-tab[aria-selected="true"]');
     if (!tab) return;
     const inset = 24;
     if (!animate) indicator.style.transition = 'none';
@@ -141,11 +154,11 @@
     const prevId = currentTab;
     currentTab = id;
     try {
-      localStorage.setItem('daq-tab', id);
+      localStorage.setItem('pq-tab', id);
     } catch {
       /* storage indisponível: apenas não memoriza a aba */
     }
-    for (const tab of tabBar.querySelectorAll('.daq-tab')) tab.setAttribute('aria-selected', String(tab.dataset.tab === id));
+    for (const tab of tabBar.querySelectorAll('.pq-tab')) tab.setAttribute('aria-selected', String(tab.dataset.tab === id));
     placeIndicator(!!prevId && !reduceMotion);
 
     const next = panes[id];
@@ -157,10 +170,10 @@
 
     const order = TABS.map(([chave]) => chave);
     const dir = Math.sign(order.indexOf(id) - order.indexOf(prevId));
-    panesEl.classList.add('daq-switching');
+    panesEl.classList.add('pq-switching');
     const fromHeight = panesEl.offsetHeight;
     // O painel que sai vira uma sobreposição; o que entra passa a definir o layout.
-    prev.classList.add('daq-leaving');
+    prev.classList.add('pq-leaving');
     next.hidden = false;
     const toHeight = panesEl.offsetHeight;
 
@@ -180,22 +193,25 @@
       done = true;
       settle = null;
       for (const a of anims) a.cancel();
-      prev.classList.remove('daq-leaving');
+      prev.classList.remove('pq-leaving');
       prev.hidden = true;
-      panesEl.classList.remove('daq-switching');
+      panesEl.classList.remove('pq-switching');
     };
     Promise.all(anims.map((a) => a.finished)).then(() => settle?.(), () => {});
   }
 
-  document.body.classList.add('daq-scope');
+  document.body.classList.add('pq-scope');
   document.body.append(tabBar, panesEl);
   let startTab = 'queue';
   try {
-    if (panes[localStorage.getItem('daq-tab')]) startTab = localStorage.getItem('daq-tab');
+    if (panes[localStorage.getItem('pq-tab')]) startTab = localStorage.getItem('pq-tab');
   } catch {
     /* por padrão, a fila */
   }
+  // ?aba=opcoes (aberto pela importação) tem prioridade sobre a última aba usada.
+  if (panes[parametros.get('aba')]) startTab = parametros.get('aba');
   selectTab(startTab);
+  if (emAba && parametros.has('importar')) toast(t('opcoes.importarNaAba'));
   // Layout (e fontes) se estabilizam após a primeira pintura; reposiciona o sublinhado sem animação.
   requestAnimationFrame(() => placeIndicator(false));
 
@@ -204,8 +220,9 @@
     chrome.storage[queueArea].get('queue'),
     chrome.storage.local.get('settings'),
   ]);
-  view.setState({ queue: Array.isArray(queue) ? queue : [], settings: { ...DEFAULT_SETTINGS, ...settings } });
-  skipUI.render(window.DaQueueSkip.resolve(settings));
+  view.setState({ queue: Array.isArray(queue) ? queue : [], settings: normalizarConfig(settings) });
+  skipUI.render(window.ProQueueSkip.resolve(settings));
+  opcoesUI.render(settings);
 
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === queueArea && changes.queue) {
@@ -213,8 +230,9 @@
       view.setState({ queue: Array.isArray(q) ? q : [] });
     }
     if (area === 'local' && changes.settings) {
-      view.setState({ settings: { ...DEFAULT_SETTINGS, ...changes.settings.newValue } });
-      skipUI.render(window.DaQueueSkip.resolve(changes.settings.newValue));
+      view.setState({ settings: normalizarConfig(changes.settings.newValue) });
+      skipUI.render(window.ProQueueSkip.resolve(changes.settings.newValue));
+      opcoesUI.render(changes.settings.newValue);
     }
     if (area === 'local' && changes.ytTheme) applyTheme(changes.ytTheme.newValue);
   });
@@ -241,7 +259,7 @@
 
   // ---- aba Pular ----
   function buildSkipSettings(save) {
-    const SK = window.DaQueueSkip;
+    const SK = window.ProQueueSkip;
     let cfg = SK.resolve();
     const commit = (next) => {
       cfg = next;
@@ -251,12 +269,12 @@
 
     const master = el('input', { type: 'checkbox' });
     master.addEventListener('change', () => commit({ ...cfg, enabled: master.checked }));
-    const header = el('div', { class: 'daq-header' }, [
-      el('div', { class: 'daq-heading' }, [
-        el('div', { class: 'daq-title', text: t('popup.skipTitulo') }),
-        el('div', { class: 'daq-sub', text: t('popup.skipSubtitulo') }),
+    const header = el('div', { class: 'pq-header' }, [
+      el('div', { class: 'pq-heading' }, [
+        el('div', { class: 'pq-title', text: t('popup.skipTitulo') }),
+        el('div', { class: 'pq-sub', text: t('popup.skipSubtitulo') }),
       ]),
-      el('label', { class: 'daq-toggle', title: t('popup.skipAtivarDica') }, [master, el('span', { class: 'daq-switch' })]),
+      el('label', { class: 'pq-toggle', title: t('popup.skipAtivarDica') }, [master, el('span', { class: 'pq-switch' })]),
     ]);
 
     const MODE_LABELS = { auto: t('popup.modoAuto'), button: t('popup.modoBotao'), off: t('popup.modoDesligado') };
@@ -266,40 +284,40 @@
         b.addEventListener('click', () => commit({ ...cfg, categories: { ...cfg.categories, [cat.id]: m } }));
         return b;
       });
-      const dot = el('span', { class: 'daq-cat-dot' });
+      const dot = el('span', { class: 'pq-cat-dot' });
       dot.style.background = cat.color;
-      const row = el('div', { class: 'daq-cat' }, [
+      const row = el('div', { class: 'pq-cat' }, [
         dot,
-        el('div', { class: 'daq-cat-text' }, [el('div', { class: 'daq-cat-label', text: cat.label }), el('div', { class: 'daq-cat-desc', title: cat.desc, text: cat.desc })]),
-        el('div', { class: 'daq-seg-ctl', role: 'radiogroup', 'aria-label': cat.label }, buttons),
+        el('div', { class: 'pq-cat-text' }, [el('div', { class: 'pq-cat-label', text: cat.label }), el('div', { class: 'pq-cat-desc', title: cat.desc, text: cat.desc })]),
+        el('div', { class: 'pq-seg-ctl', role: 'radiogroup', 'aria-label': cat.label }, buttons),
       ]);
       return { cat, row, buttons };
     });
 
     const jumpInput = el('input', { type: 'checkbox' });
     jumpInput.addEventListener('change', () => commit({ ...cfg, jumpAhead: jumpInput.checked }));
-    const jumpDot = el('span', { class: 'daq-cat-dot' });
+    const jumpDot = el('span', { class: 'pq-cat-dot' });
     jumpDot.style.background = SK.HIGHLIGHT.color;
-    const jumpRow = el('div', { class: 'daq-cat' }, [
+    const jumpRow = el('div', { class: 'pq-cat' }, [
       jumpDot,
-      el('div', { class: 'daq-cat-text' }, [
-        el('div', { class: 'daq-cat-label', text: t('popup.avancarRotulo') }),
-        el('div', { class: 'daq-cat-desc', title: t('popup.avancarDesc'), text: t('popup.avancarDesc') }),
+      el('div', { class: 'pq-cat-text' }, [
+        el('div', { class: 'pq-cat-label', text: t('popup.avancarRotulo') }),
+        el('div', { class: 'pq-cat-desc', title: t('popup.avancarDesc'), text: t('popup.avancarDesc') }),
       ]),
-      el('label', { class: 'daq-toggle' }, [jumpInput, el('span', { class: 'daq-switch' })]),
+      el('label', { class: 'pq-toggle' }, [jumpInput, el('span', { class: 'pq-switch' })]),
     ]);
 
     const link = el('a', { href: 'https://sponsor.ajay.app', target: '_blank', rel: 'noopener', text: 'SponsorBlock' });
-    const credit = el('div', { class: 'daq-credit' }, [t('popup.creditoAntes'), link, t('popup.creditoDepois')]);
+    const credit = el('div', { class: 'pq-credit' }, [t('popup.creditoAntes'), link, t('popup.creditoDepois')]);
 
-    const body = el('div', { class: 'daq-settings-body' }, [...rows.map((r) => r.row), jumpRow]);
-    const root = el('div', { class: 'daq-settings' }, [header, body, credit]);
+    const body = el('div', { class: 'pq-settings-body' }, [...rows.map((r) => r.row), jumpRow]);
+    const root = el('div', { class: 'pq-settings' }, [header, body, credit]);
 
     function render(next) {
       cfg = next;
       master.checked = cfg.enabled;
       jumpInput.checked = cfg.jumpAhead;
-      body.classList.toggle('daq-disabled', !cfg.enabled);
+      body.classList.toggle('pq-disabled', !cfg.enabled);
       for (const { cat, buttons } of rows) {
         for (const b of buttons) b.setAttribute('aria-pressed', String(cfg.categories[cat.id] === b.dataset.mode));
       }
@@ -309,10 +327,10 @@
   }
 })().catch((err) => {
   // Nunca deixe o popup em branco: informe o que aconteceu.
-  console.error('[DaQueue] popup', err);
+  console.error('[ProQueue] popup', err);
   const msg = document.createElement('div');
-  msg.className = 'daq-empty';
-  // Pode falhar antes de t existir; usa DaQueueI18n direto.
-  msg.textContent = window.DaQueueI18n.t('popup.erroCarregar');
+  msg.className = 'pq-empty';
+  // Pode falhar antes de t existir; usa ProQueueI18n direto.
+  msg.textContent = window.ProQueueI18n.t('popup.erroCarregar');
   document.body?.append(msg);
 });

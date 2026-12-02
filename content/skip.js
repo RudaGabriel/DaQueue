@@ -1,4 +1,4 @@
-// DaQueue v2: pulo de trechos + Jump ahead (content script, mundo isolado).
+// ProQueue v2: pulo de trechos + Jump ahead (content script, mundo isolado).
 // - Os trechos (patrocínios, aberturas, …) vêm do SponsorBlock pelo service worker.
 // - Por categoria: pulo automático (com Desfazer), oferecer um botão "Pular" ou ignorar (veja ui/skip-config.js).
 // - Marcas coloridas na barra de progresso indicam onde estão os trechos.
@@ -7,12 +7,12 @@
 // - Recua se a extensão SponsorBlock estiver instalada, para evitar pulos duplicados.
 (() => {
   'use strict';
-  if (window.__daqueueSkipLoaded) return;
-  window.__daqueueSkipLoaded = true;
+  if (window.__proqueueSkipLoaded) return;
+  window.__proqueueSkipLoaded = true;
 
-  const SK = window.DaQueueSkip;
-  const { el, icon } = window.DaQueueUI;
-  const { t } = window.DaQueueI18n;
+  const SK = window.ProQueueSkip;
+  const { el, icon } = window.ProQueueUI;
+  const { t } = window.ProQueueI18n;
 
   const ID_RE = /^[\w-]{11}$/;
   const SEL = {
@@ -116,10 +116,10 @@
     const p = player();
     if (!p) return false;
     if (!actionsEl) {
-      skipBtn = el('button', { class: 'daq-skip-btn', type: 'button' });
-      jumpBtn = el('button', { class: 'daq-skip-btn daq-jump-btn', type: 'button' });
-      actionsEl = el('div', { class: 'daq-player-actions' }, [jumpBtn, skipBtn]);
-      noticeEl = el('div', { class: 'daq-skip-notice', role: 'status' });
+      skipBtn = el('button', { class: 'pq-skip-btn', type: 'button' });
+      jumpBtn = el('button', { class: 'pq-skip-btn pq-jump-btn', type: 'button' });
+      actionsEl = el('div', { class: 'pq-player-actions' }, [jumpBtn, skipBtn]);
+      noticeEl = el('div', { class: 'pq-skip-notice', role: 'status' });
       skipBtn.hidden = jumpBtn.hidden = noticeEl.hidden = true;
       // Impede que os cliques cheguem ao player (o que alternaria reprodução/pausa ou tela cheia).
       for (const node of [actionsEl, noticeEl]) {
@@ -177,7 +177,7 @@
 
   function showNotice(seg) {
     if (!noticeEl) return;
-    const undo = el('button', { class: 'daq-skip-undo', type: 'button', text: t('skip.desfazer') });
+    const undo = el('button', { class: 'pq-skip-undo', type: 'button', text: t('skip.desfazer') });
     undo.addEventListener('click', () => {
       // Desfazer reverte toda a cadeia de pulos consecutivos, além de qualquer outro trecho pulável
       // que também cubra o ponto para onde estamos voltando (trechos sobrepostos).
@@ -201,13 +201,13 @@
     if (!video()) return;
     pendingSkip = null;
     ourSeek = { target: time, until: performance.now() + SEEK_WINDOW_MS };
-    window.postMessage({ source: 'daqueue', type: 'seek', time }, location.origin);
+    window.postMessage({ source: 'proqueue', type: 'seek', time }, location.origin);
   }
 
   function skip(seg) {
     const v = video();
     if (!v) return;
-    // Pular um trecho de encerramento (outro) diretamente até o fim deixa o avanço automático do DaQueue assumir.
+    // Pular um trecho de encerramento (outro) diretamente até o fim deixa o avanço automático do ProQueue assumir.
     const target = isFinite(v.duration) ? Math.min(seg.end, v.duration) : seg.end;
     seek(target);
     // Até a busca ser concluída, o timeupdate ainda informa um tempo dentro do trecho: não pular duas vezes.
@@ -309,7 +309,7 @@
       const isPoi = s.actionType === 'poi';
       // O destaque pertence ao "Avançar", que tem chave própria e independe da chave geral.
       if (isPoi ? !cfg.jumpAhead : mode(s) === 'off') continue;
-      const span = el('span', { class: `daq-seg${isPoi ? ' daq-seg-poi' : ''}`, title: cat.label });
+      const span = el('span', { class: `pq-seg${isPoi ? ' pq-seg-poi' : ''}`, title: cat.label });
       const left = pct((s.start / d) * 100);
       span.style.left = `${left}%`;
       if (!isPoi) span.style.width = `${Math.min(pct(((s.end - s.start) / d) * 100), 100 - left)}%`;
@@ -317,14 +317,14 @@
       spans.push(span);
     }
     if (!spans.length) return; // nada a desenhar — não é uma falha, sem nova tentativa
-    markersEl = el('div', { class: 'daq-seg-markers' }, spans);
+    markersEl = el('div', { class: 'pq-seg-markers' }, spans);
     bar.append(markersEl);
   }
 
   // ---------- carregamento por vídeo ----------
 
   function requestHeatmap(id) {
-    window.postMessage({ source: 'daqueue', type: 'getHeatmap', videoId: id }, location.origin);
+    window.postMessage({ source: 'proqueue', type: 'getHeatmap', videoId: id }, location.origin);
   }
 
   const wanted = () => cfg.enabled || cfg.jumpAhead;
@@ -392,7 +392,7 @@
   }
 
   window.addEventListener('message', (e) => {
-    if (e.source !== window || e.data?.source !== 'daqueue-bridge' || e.data.type !== 'heatmap') return;
+    if (e.source !== window || e.data?.source !== 'proqueue-bridge' || e.data.type !== 'heatmap') return;
     if (e.data.videoId !== videoId) return;
     heat = Array.isArray(e.data.markers) ? e.data.markers : [];
     clearTimeout(heatTimer);

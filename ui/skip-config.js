@@ -1,10 +1,10 @@
 // Configuração de pulo de trechos compartilhada pelo content script (content/skip.js) e pelo popup.
 // Os dados dos trechos vêm do SponsorBlock (https://sponsor.ajay.app), licenciado sob CC BY-NC-SA 4.0.
-// Expõe window.DaQueueSkip = { CATEGORIES, HIGHLIGHT, MODES, DEFAULTS, resolve, category }.
+// Expõe window.ProQueueSkip = { CATEGORIES, HIGHLIGHT, MODES, DEFAULTS, resolve, category }.
 (() => {
   'use strict';
-  if (window.DaQueueSkip) return;
-  const { t } = window.DaQueueI18n; // rótulos e descrições traduzidos (getters: leem o idioma ao usar)
+  if (window.ProQueueSkip) return;
+  const { t } = window.ProQueueI18n; // rótulos e descrições traduzidos (getters: leem o idioma ao usar)
 
   // As cores correspondem aos padrões do SponsorBlock, para que as marcas sejam familiares aos seus usuários.
   const CATEGORIES = [
@@ -104,5 +104,5 @@
     return CATEGORIES.find((c) => c.id === id) || (id === HIGHLIGHT.id ? HIGHLIGHT : null);
   }
 
-  window.DaQueueSkip = { CATEGORIES, HIGHLIGHT, MODES, DEFAULTS, resolve, category };
+  window.ProQueueSkip = { CATEGORIES, HIGHLIGHT, MODES, DEFAULTS, resolve, category };
 })();

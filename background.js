@@ -1,15 +1,16 @@
-// Service worker do DaQueue: único responsável por todas as alterações da fila.
+// Service worker do ProQueue: único responsável por todas as alterações da fila.
 //
 // Modo anônimo: a extensão roda no modo "spanning" (um único worker para os dois), então a
 // fila é mantida por contexto: janelas normais usam storage.local (gravado em disco),
 // janelas anônimas usam storage.session (apenas na memória, apagado quando a última
 // janela anônima é fechada). As configurações são compartilhadas.
 
-// Textos da interface (pt-BR/en-US pelo idioma do navegador): define DaQueueI18n.
-importScripts('ui/i18n.js');
-const { t } = self.DaQueueI18n;
+// Textos da interface (pt-BR/en-US) e padrões das configurações: definem ProQueueI18n e ProQueueConfig.
+importScripts('ui/i18n.js', 'ui/configuracoes.js');
+const { t } = self.ProQueueI18n;
 
-const DEFAULT_SETTINGS = { autoAdvance: true, collapsed: false };
+const { normalizar: normalizarConfig, limparAlteracao: cleanSettingsPatch } = self.ProQueueConfig;
+const MAX_QUEUE = 1000; // limite de segurança para importações e adições
 const ID_RE = /^[\w-]{11}$/;
 const YT_ORIGIN = 'https://www.youtube.com';
 const FETCH_TIMEOUT_MS = 8000;
@@ -18,7 +19,7 @@ const MAX_TEXT = 300; // limite para títulos e canais vindos do DOM da página
 // Os content scripts precisam disso para ler a fila anônima em storage.session.
 chrome.storage.session
   .setAccessLevel({ accessLevel: 'TRUSTED_AND_UNTRUSTED_CONTEXTS' })
-  .catch((err) => console.warn('[DaQueue] acesso ao storage.session', err));
+  .catch((err) => console.warn('[ProQueue] acesso ao storage.session', err));
 
 const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const cleanText = (v) => (typeof v === 'string' ? v.trim().slice(0, MAX_TEXT) : '');
@@ -83,6 +84,8 @@ async function fetchMeta(id) {
 async function addVideo(incognito, id, hint, next = false) {
   if (typeof id !== 'string' || !ID_RE.test(id)) return { status: 'invalid' };
   hint = isObject(hint) ? hint : {};
+  // "Novos vídeos entram no início" vale para "Adicionar à fila"; "Tocar a seguir" sempre usa o início.
+  const atStart = !next && (await getSettings()).addPosition === 'start';
   const existing = await getQueue(incognito);
   const queued = existing.some((v) => v.id === id);
   if (queued && !next) return { status: 'duplicate', length: existing.length };
@@ -90,6 +93,7 @@ async function addVideo(incognito, id, hint, next = false) {
   const meta = queued ? null : await fetchMeta(id);
   return mutate(incognito, (q) => {
     const i = q.findIndex((v) => v.id === id);
+    if (i < 0 && q.length >= MAX_QUEUE) return { status: 'full', length: q.length };
     if (i >= 0) {
       if (!next) return { status: 'duplicate', length: q.length };
       if (i === 0) return { status: 'already-next', length: q.length };
@@ -103,16 +107,18 @@ async function addVideo(incognito, id, hint, next = false) {
       thumb: `https://i.ytimg.com/vi/${id}/mqdefault.jpg`,
       addedAt: Date.now(),
     };
-    if (next) q.unshift(item);
+    if (next || atStart) q.unshift(item);
     else q.push(item);
-    return { status: next ? 'added-next' : 'added', length: q.length };
+    return { status: next ? 'added-next' : atStart ? 'added-start' : 'added', length: q.length };
   });
 }
 
 function addResultText(res) {
   switch (res?.status) {
     case 'added': return t('fundo.adicionado', { n: res.length });
+    case 'added-start': return t('fundo.adicionadoInicio', { n: res.length });
     case 'added-next': return t('fundo.tocaraSeguir');
+    case 'full': return t('fundo.filaCheia', { n: res.length });
     case 'moved': return t('fundo.movido');
     case 'already-next': return t('fundo.jaSeguinte');
     case 'duplicate': return t('fundo.duplicado');
@@ -240,20 +246,70 @@ async function fetchSegments(id) {
   }
 }
 
-// Só são gravadas as chaves conhecidas, com os tipos corretos; o restante é descartado.
-function cleanSettingsPatch(patch) {
-  const out = {};
-  if (!isObject(patch)) return out;
-  if (typeof patch.autoAdvance === 'boolean') out.autoAdvance = patch.autoAdvance;
-  if (typeof patch.collapsed === 'boolean') out.collapsed = patch.collapsed;
-  if (isObject(patch.skip)) out.skip = patch.skip; // validado na leitura por DaQueueSkip.resolve()
-  return out;
+// Configurações atuais já validadas (valores inválidos no storage voltam ao padrão).
+async function getSettings() {
+  const { settings } = await chrome.storage.local.get('settings');
+  return normalizarConfig(settings);
+}
+
+// Embaralhamento de Fisher–Yates com números aleatórios criptográficos (sem viés).
+function shuffleInPlace(q) {
+  const aleatorios = new Uint32Array(q.length);
+  crypto.getRandomValues(aleatorios);
+  for (let i = q.length - 1; i > 0; i--) {
+    const j = aleatorios[i] % (i + 1);
+    [q[i], q[j]] = [q[j], q[i]];
+  }
+}
+
+// Importação: aceita o arquivo exportado ({ videos: [...] }) ou uma lista simples, com
+// itens { id, title, channel } ou só o id. Ignora inválidos e repetidos; adiciona ao fim.
+function importItems(incognito, dados) {
+  const lista = Array.isArray(dados) ? dados : isObject(dados) && Array.isArray(dados.videos) ? dados.videos : null;
+  if (!lista) return Promise.resolve({ status: 'invalid' });
+  return mutate(incognito, (q) => {
+    const existentes = new Set(q.map((v) => v.id));
+    let added = 0;
+    let skipped = 0;
+    for (const bruto of lista.slice(0, MAX_QUEUE)) {
+      const item = typeof bruto === 'string' ? { id: bruto } : isObject(bruto) ? bruto : {};
+      const id = typeof item.id === 'string' ? item.id.trim() : '';
+      if (!ID_RE.test(id) || existentes.has(id) || q.length >= MAX_QUEUE) {
+        skipped++;
+        continue;
+      }
+      existentes.add(id);
+      q.push({
+        id,
+        title: cleanText(item.title) || id,
+        channel: cleanText(item.channel),
+        thumb: `https://i.ytimg.com/vi/${id}/mqdefault.jpg`,
+        addedAt: Date.now(),
+      });
+      added++;
+    }
+    skipped += Math.max(0, lista.length - MAX_QUEUE);
+    return { status: 'ok', added, skipped, length: q.length };
+  });
+}
+
+// "Repetir a fila": o vídeo que sai para tocar volta ao fim da fila.
+async function takeFromQueue(incognito, pick) {
+  const { repeatQueue } = await getSettings();
+  return mutate(incognito, (q) => {
+    const i = pick(q);
+    if (!Number.isInteger(i) || i < 0 || i >= q.length) return null;
+    const [item] = q.splice(i, 1);
+    if (repeatQueue) q.push({ ...item, addedAt: Date.now() });
+    return item;
+  });
 }
 
 function setSettings(patch) {
   return serialize(async () => {
     const { settings } = await chrome.storage.local.get('settings');
-    const next = { ...DEFAULT_SETTINGS, ...(isObject(settings) ? settings : {}), ...cleanSettingsPatch(patch) };
+    // Normalizar descarta valores corrompidos ou de versões antigas que não existem mais.
+    const next = { ...normalizarConfig(settings), ...cleanSettingsPatch(patch) };
     await chrome.storage.local.set({ settings: next });
     return next;
   });
@@ -282,12 +338,10 @@ const handlers = {
       q.splice(Math.max(0, Math.min(m.to, q.length)), 0, item);
     }),
   clear: (_m, inc) => mutate(inc, (q) => void q.splice(0)),
-  next: (_m, inc) => mutate(inc, (q) => q.shift() || null),
-  take: (m, inc) =>
-    mutate(inc, (q) => {
-      const i = q.findIndex((v) => v.id === m.id);
-      return i >= 0 ? q.splice(i, 1)[0] : null;
-    }),
+  next: (_m, inc) => takeFromQueue(inc, () => 0),
+  take: (m, inc) => takeFromQueue(inc, (q) => q.findIndex((v) => v.id === m.id)),
+  shuffle: (_m, inc) => mutate(inc, (q) => (shuffleInPlace(q), q.length)),
+  import: (m, inc) => importItems(inc, m.data),
   setSettings: (m) => setSettings(m.patch),
   color: (m) => thumbColor(m.id),
   segments: (m) => getSegments(m.id),
@@ -308,7 +362,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   Promise.resolve(result).then(
     (value) => sendResponse(value === undefined ? null : value),
     (err) => {
-      console.warn('[DaQueue]', msg.type, err);
+      console.warn('[ProQueue]', msg.type, err);
       sendResponse({ error: String(err) });
     }
   );
@@ -330,7 +384,7 @@ async function updateBadges() {
 // Agrupa as atualizações: rajadas do storage fariam atualizações sobrepostas rodarem fora de ordem.
 let badgeRun = Promise.resolve();
 function scheduleBadges() {
-  badgeRun = badgeRun.then(updateBadges).catch((err) => console.warn('[DaQueue] contador do ícone', err));
+  badgeRun = badgeRun.then(updateBadges).catch((err) => console.warn('[ProQueue] contador do ícone', err));
 }
 
 chrome.action.setBadgeBackgroundColor({ color: '#cc0000' }).catch(() => {});
@@ -356,7 +410,7 @@ chrome.windows.onRemoved.addListener(async () => {
     const windows = await chrome.windows.getAll();
     if (!windows.some((w) => w.incognito)) await mutate(true, (q) => void q.splice(0));
   } catch (err) {
-    console.warn('[DaQueue]', err);
+    console.warn('[ProQueue]', err);
   }
 });
 
@@ -369,20 +423,20 @@ function criarMenus() {
   const link = { contexts: ['link'], targetUrlPatterns: ['*://www.youtube.com/watch*', '*://youtu.be/*'] };
   const page = { contexts: ['page'], documentUrlPatterns: ['*://www.youtube.com/watch*'] };
   const logError = () => {
-    if (chrome.runtime.lastError) console.warn('[DaQueue] menu de contexto', chrome.runtime.lastError.message);
+    if (chrome.runtime.lastError) console.warn('[ProQueue] menu de contexto', chrome.runtime.lastError.message);
   };
   chrome.contextMenus.removeAll(() => {
     logError();
-    chrome.contextMenus.create({ id: 'daq-add-link', title: t('menu.adicionarLink'), ...link }, logError);
-    chrome.contextMenus.create({ id: 'daq-next-link', title: t('menu.tocarSeguinteLink'), ...link }, logError);
-    chrome.contextMenus.create({ id: 'daq-add-page', title: t('menu.adicionarPagina'), ...page }, logError);
-    chrome.contextMenus.create({ id: 'daq-next-page', title: t('menu.tocarSeguintePagina'), ...page }, logError);
+    chrome.contextMenus.create({ id: 'pq-add-link', title: t('menu.adicionarLink'), ...link }, logError);
+    chrome.contextMenus.create({ id: 'pq-next-link', title: t('menu.tocarSeguinteLink'), ...link }, logError);
+    chrome.contextMenus.create({ id: 'pq-add-page', title: t('menu.adicionarPagina'), ...page }, logError);
+    chrome.contextMenus.create({ id: 'pq-next-page', title: t('menu.tocarSeguintePagina'), ...page }, logError);
   });
 }
 
 chrome.runtime.onInstalled.addListener(() => {
   criarMenus();
-  setSettings({}).catch((err) => console.warn('[DaQueue] configurações iniciais', err));
+  setSettings({}).catch((err) => console.warn('[ProQueue] configurações iniciais', err));
 });
 chrome.runtime.onStartup.addListener(criarMenus);
 
@@ -396,10 +450,10 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
     const url = menuId.endsWith('-link') ? info.linkUrl : info.pageUrl;
     const id = parseVideoId(url);
     if (!id) return;
-    const res = await addVideo(!!tab?.incognito, id, {}, menuId.startsWith('daq-next'));
+    const res = await addVideo(!!tab?.incognito, id, {}, menuId.startsWith('pq-next'));
     notifyTab(tab?.id, addResultText(res));
   } catch (err) {
-    console.warn('[DaQueue]', err);
+    console.warn('[ProQueue]', err);
     notifyTab(tab?.id, t('fundo.erroAdicionar'));
   }
 });
@@ -422,6 +476,6 @@ chrome.commands.onCommand.addListener(async (command, tab) => {
     const item = await handlers.next(null, !!tab.incognito);
     if (item?.id) await chrome.tabs.create({ windowId: tab.windowId, url: `${YT_ORIGIN}/watch?v=${item.id}` });
   } catch (err) {
-    console.warn('[DaQueue] atalho Tocar próximo', err);
+    console.warn('[ProQueue] atalho Tocar próximo', err);
   }
 });

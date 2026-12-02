@@ -1,4 +1,4 @@
-// DaQueue — testes/navegador/e2e.js
+// ProQueue — testes/navegador/e2e.js
 // Teste de ponta a ponta: carrega a extensão no Chromium (Playwright) com páginas do
 // YouTube simuladas (as requisições a youtube.com, i.ytimg.com e sponsor.ajay.app são
 // interceptadas; nada sai para a internet) e exercita a fila, o popup e o idioma.
@@ -14,7 +14,7 @@ const { chromium } = require('playwright');
 
 const EXT = path.resolve(process.env.DAQUEUE_EXT || path.join(__dirname, '..', '..'));
 require(path.join(EXT, 'ui', 'i18n.js'));
-const I18N = globalThis.DaQueueI18n;
+const I18N = globalThis.ProQueueI18n;
 
 const IDS = ['AAAAAAAAAAA', 'BBBBBBBBBBB', 'CCCCCCCCCCC', 'DDDDDDDDDDD'];
 
@@ -65,9 +65,9 @@ async function rodar(idiomaNavegador) {
     // ---- idioma ----
     conferir('idioma do popup', (await ext.evaluate(() => document.documentElement.lang)) === esperado,
       await ext.evaluate(() => document.documentElement.lang));
-    const abas = await ext.evaluate(() => [...document.querySelectorAll('.daq-tab')].map((b) => b.textContent));
+    const abas = await ext.evaluate(() => [...document.querySelectorAll('.pq-tab')].map((b) => b.textContent));
     conferir('abas do popup traduzidas', abas[0] === t('popup.abaFila'), abas.join(' | '));
-    const idiomaSw = await sw.evaluate(() => self.DaQueueI18n.idioma);
+    const idiomaSw = await sw.evaluate(() => self.ProQueueI18n.idioma);
     conferir('idioma do service worker', idiomaSw === esperado, idiomaSw);
     const resposta = await msg({ type: 'add', id: IDS[0] });
     conferir('mensagem do service worker traduzida', resposta?.text === t('fundo.adicionado', { n: resposta?.length }), resposta?.text);
@@ -102,12 +102,12 @@ async function rodar(idiomaNavegador) {
     const yt = await ctx.newPage();
     yt.on('pageerror', (e) => errosJs.push(`youtube: ${e.message}`));
     await yt.goto('https://www.youtube.com/watch?v=ZZZZZZZZZZZ');
-    await yt.waitForSelector('#daqueue-panel', { timeout: 5000 }).catch(() => {});
-    conferir('painel montado na página', await yt.evaluate(() => !!document.querySelector('#daqueue-panel')));
-    conferir('botões na miniatura', await yt.evaluate(() => !!document.querySelector('.daq-thumb-actions')));
-    const textoPainel = await yt.evaluate(() => document.querySelector('#daqueue-panel')?.textContent || '');
+    await yt.waitForSelector('#proqueue-panel', { timeout: 5000 }).catch(() => {});
+    conferir('painel montado na página', await yt.evaluate(() => !!document.querySelector('#proqueue-panel')));
+    conferir('botões na miniatura', await yt.evaluate(() => !!document.querySelector('.pq-thumb-actions')));
+    const textoPainel = await yt.evaluate(() => document.querySelector('#proqueue-panel')?.textContent || '');
     conferir('painel traduzido', textoPainel.includes(t('fila.aSeguir')) && textoPainel.includes(t('fila.limpar')), textoPainel.slice(0, 120));
-    const rotuloMiniatura = await yt.evaluate(() => document.querySelector('.daq-add-btn')?.getAttribute('aria-label'));
+    const rotuloMiniatura = await yt.evaluate(() => document.querySelector('.pq-add-btn')?.getAttribute('aria-label'));
     conferir('botão da miniatura traduzido', rotuloMiniatura === t('pagina.adicionarFila'), rotuloMiniatura);
 
     await yt.evaluate(() => {
@@ -139,7 +139,7 @@ async function rodar(idiomaNavegador) {
     const antes = (await fila()).length;
     const rotuloProximo = t('fila.tocarSeguinte');
     const clicou = await pop.evaluate((rotulo) => {
-      const botao = [...document.querySelectorAll('.daq-pill')].find((b) => b.textContent.trim() === rotulo);
+      const botao = [...document.querySelectorAll('.pq-pill')].find((b) => b.textContent.trim() === rotulo);
       if (!botao) return false;
       botao.click();
       botao.click();

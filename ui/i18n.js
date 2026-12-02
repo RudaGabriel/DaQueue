@@ -1,15 +1,15 @@
-// DaQueue — ui/i18n.js
+// ProQueue — ui/i18n.js
 // Textos da interface em pt-BR e en-US. O idioma é escolhido pela primeira
 // preferência do navegador: português (qualquer variante) resulta em pt-BR; os
 // demais idiomas, em en-US.
 //
 // Carregado pelo service worker (importScripts), pelos content scripts e pelo popup,
 // antes de qualquer outro script. Também roda no Node, para os testes.
-// Expõe DaQueueI18n = { IDIOMAS, DICIONARIOS, idiomaDoUsuario, idiomaValido,
+// Expõe ProQueueI18n = { IDIOMAS, DICIONARIOS, idiomaDoUsuario, idiomaValido,
 // preferenciasDoNavegador, criarTradutor, idioma, t }.
 (function (escopo) {
   'use strict';
-  if (escopo.DaQueueI18n) return;
+  if (escopo.ProQueueI18n) return;
 
   // Cada chave existe nos dois idiomas, com os mesmos marcadores {x}
   // (o teste testes/i18n.test.js confere isso).
@@ -23,6 +23,10 @@
       'fila.limpar': 'Limpar',
       'fila.limparTudo': 'Limpar tudo?',
       'fila.aSeguir': 'A seguir',
+      'fila.aSeguirContagem': '({n})',
+      'fila.minimizarSeguir': 'Minimizar a lista',
+      'fila.restaurarSeguir': 'Restaurar a lista',
+      'fila.proximoTitulo': 'Próximo: {titulo}',
       'fila.tocandoAgora': 'Tocando agora',
       'fila.vazioMensagem': 'A fila está vazia. Passe o mouse sobre uma miniatura no YouTube e clique no botão da fila para adicionar vídeos.',
       'fila.remover': 'Remover da fila',
@@ -37,7 +41,7 @@
       'fila.contagemProximo': '{contagem} · A seguir: {titulo}',
 
       // Página do YouTube (content/content.js)
-      'pagina.atualizada': 'O DaQueue foi atualizado. Recarregue esta guia.',
+      'pagina.atualizada': 'O ProQueue foi atualizado. Recarregue esta guia.',
       'pagina.erroAdicionar': 'Não foi possível adicionar o vídeo',
       'pagina.filaVazia': 'A fila está vazia',
       'pagina.erroProximo': 'Não foi possível tocar o próximo vídeo',
@@ -88,13 +92,13 @@
       'popup.avancarDesc': 'Botão para ir ao destaque ou à parte mais repetida',
       'popup.creditoAntes': 'Dados dos trechos fornecidos pelo ',
       'popup.creditoDepois': ' (CC BY-NC-SA 4.0), com contribuição coletiva de sua comunidade.',
-      'popup.erroCarregar': 'Não foi possível carregar o DaQueue. Feche e abra este popup novamente.',
+      'popup.erroCarregar': 'Não foi possível carregar o ProQueue. Feche e abra este popup novamente.',
 
       // Menus de contexto (background.js)
-      'menu.adicionarLink': 'Adicionar ao DaQueue',
-      'menu.tocarSeguinteLink': 'Tocar a seguir no DaQueue',
-      'menu.adicionarPagina': 'Adicionar este vídeo ao DaQueue',
-      'menu.tocarSeguintePagina': 'Tocar este vídeo a seguir no DaQueue',
+      'menu.adicionarLink': 'Adicionar ao ProQueue',
+      'menu.tocarSeguinteLink': 'Tocar a seguir no ProQueue',
+      'menu.adicionarPagina': 'Adicionar este vídeo ao ProQueue',
+      'menu.tocarSeguintePagina': 'Tocar este vídeo a seguir no ProQueue',
 
       // Mensagens do service worker (background.js)
       'fundo.adicionado': 'Adicionado à fila ({n})',
@@ -103,6 +107,47 @@
       'fundo.jaSeguinte': 'Já é o próximo da fila',
       'fundo.duplicado': 'Já está na fila',
       'fundo.erroAdicionar': 'Não foi possível adicionar o vídeo',
+
+      // Opções da fila e contagem (popup/opcoes.js, content.js, background.js)
+      'fundo.adicionadoInicio': 'Adicionado ao início da fila ({n})',
+      'fundo.filaCheia': 'A fila está cheia ({n} vídeos)',
+      'pagina.tocarAgora': 'Tocar agora',
+      'pagina.cancelar': 'Cancelar',
+      'pagina.contagem': 'Próximo da fila em {s} s: {titulo}',
+      'popup.abaOpcoes': 'Opções',
+      'opcoes.titulo': 'Opções da fila',
+      'opcoes.subtitulo': 'Reprodução, adição e organização',
+      'opcoes.secaoReproducao': 'Reprodução',
+      'opcoes.avancarRotulo': 'Avançar automaticamente',
+      'opcoes.avancarDesc': 'Tocar o próximo da fila quando o vídeo terminar',
+      'opcoes.contagemRotulo': 'Contagem antes de avançar',
+      'opcoes.contagemDesc': 'Mostra o próximo vídeo, com a opção de cancelar',
+      'opcoes.contagemNao': 'Não',
+      'opcoes.segundos': '{s} s',
+      'opcoes.repetirRotulo': 'Repetir a fila',
+      'opcoes.repetirDesc': 'O vídeo tocado volta para o fim da fila',
+      'opcoes.assumirRotulo': 'Assumir o “próximo” do YouTube',
+      'opcoes.assumirDesc': 'Botão ⏭, Shift+N e teclas de mídia tocam a fila',
+      'opcoes.secaoAdicionar': 'Ao adicionar',
+      'opcoes.posicaoRotulo': 'Novos vídeos entram',
+      'opcoes.posicaoDesc': '“Tocar a seguir” sempre coloca no início',
+      'opcoes.posicaoFim': 'No fim',
+      'opcoes.posicaoInicio': 'No início',
+      'opcoes.miniaturasRotulo': 'Botões nas miniaturas',
+      'opcoes.miniaturasDesc': '“Adicionar à fila” e “Tocar a seguir” ao passar o mouse',
+      'opcoes.secaoFila': 'Fila',
+      'opcoes.embaralhar': 'Embaralhar',
+      'opcoes.exportar': 'Exportar',
+      'opcoes.importar': 'Importar',
+      'opcoes.importarDica': 'Exporte e importe a fila em um arquivo JSON. A importação adiciona ao fim, sem repetir vídeos.',
+      'opcoes.importarNaAba': 'Clique em Importar para escolher o arquivo',
+      'opcoes.embaralhada': 'Fila embaralhada',
+      'opcoes.poucosVideos': 'Adicione ao menos 2 vídeos para embaralhar',
+      'opcoes.nadaExportar': 'A fila está vazia',
+      'opcoes.exportada': 'Fila exportada ({n} vídeos)',
+      'opcoes.importada': '{n} vídeo(s) importado(s); {ignorados} ignorado(s)',
+      'opcoes.arquivoInvalido': 'Arquivo inválido: escolha um JSON exportado pelo ProQueue',
+      'opcoes.erro': 'Não foi possível concluir a ação',
     },
     'en-US': {
       // Fila (ui/queue-view.js)
@@ -113,6 +158,10 @@
       'fila.limpar': 'Clear',
       'fila.limparTudo': 'Clear all?',
       'fila.aSeguir': 'Up next',
+      'fila.aSeguirContagem': '({n})',
+      'fila.minimizarSeguir': 'Collapse list',
+      'fila.restaurarSeguir': 'Expand list',
+      'fila.proximoTitulo': 'Next: {titulo}',
       'fila.tocandoAgora': 'Now playing',
       'fila.vazioMensagem': 'Queue is empty. Hover a thumbnail on YouTube and click the queue button to add videos.',
       'fila.remover': 'Remove from queue',
@@ -127,7 +176,7 @@
       'fila.contagemProximo': '{contagem} · Next: {titulo}',
 
       // Página do YouTube (content/content.js)
-      'pagina.atualizada': 'DaQueue was updated — reload this tab',
+      'pagina.atualizada': 'ProQueue was updated — reload this tab',
       'pagina.erroAdicionar': 'Could not add video',
       'pagina.filaVazia': 'Queue is empty',
       'pagina.erroProximo': 'Could not play next video',
@@ -178,13 +227,13 @@
       'popup.avancarDesc': 'Button to jump to the highlight or the most-replayed part',
       'popup.creditoAntes': 'Segment data from ',
       'popup.creditoDepois': ' (CC BY-NC-SA 4.0), crowdsourced by its community.',
-      'popup.erroCarregar': 'DaQueue could not load. Close and reopen this popup.',
+      'popup.erroCarregar': 'ProQueue could not load. Close and reopen this popup.',
 
       // Menus de contexto (background.js)
-      'menu.adicionarLink': 'Add to DaQueue',
-      'menu.tocarSeguinteLink': 'Play next in DaQueue',
-      'menu.adicionarPagina': 'Add this video to DaQueue',
-      'menu.tocarSeguintePagina': 'Play this video next in DaQueue',
+      'menu.adicionarLink': 'Add to ProQueue',
+      'menu.tocarSeguinteLink': 'Play next in ProQueue',
+      'menu.adicionarPagina': 'Add this video to ProQueue',
+      'menu.tocarSeguintePagina': 'Play this video next in ProQueue',
 
       // Mensagens do service worker (background.js)
       'fundo.adicionado': 'Added to queue ({n})',
@@ -193,6 +242,47 @@
       'fundo.jaSeguinte': 'Already playing next',
       'fundo.duplicado': 'Already in queue',
       'fundo.erroAdicionar': 'Could not add video',
+
+      // Opções da fila e contagem (popup/opcoes.js, content.js, background.js)
+      'fundo.adicionadoInicio': 'Added to the front of the queue ({n})',
+      'fundo.filaCheia': 'The queue is full ({n} videos)',
+      'pagina.tocarAgora': 'Play now',
+      'pagina.cancelar': 'Cancel',
+      'pagina.contagem': 'Next in queue in {s}s: {titulo}',
+      'popup.abaOpcoes': 'Options',
+      'opcoes.titulo': 'Queue options',
+      'opcoes.subtitulo': 'Playback, adding and organizing',
+      'opcoes.secaoReproducao': 'Playback',
+      'opcoes.avancarRotulo': 'Auto-advance',
+      'opcoes.avancarDesc': 'Play the next queued video when the current one ends',
+      'opcoes.contagemRotulo': 'Countdown before advancing',
+      'opcoes.contagemDesc': 'Shows the next video, with an option to cancel',
+      'opcoes.contagemNao': 'Off',
+      'opcoes.segundos': '{s}s',
+      'opcoes.repetirRotulo': 'Repeat queue',
+      'opcoes.repetirDesc': 'Played videos go back to the end of the queue',
+      'opcoes.assumirRotulo': 'Take over YouTube’s “next”',
+      'opcoes.assumirDesc': 'The ⏭ button, Shift+N and media keys play the queue',
+      'opcoes.secaoAdicionar': 'Adding videos',
+      'opcoes.posicaoRotulo': 'New videos go',
+      'opcoes.posicaoDesc': '“Play next” always puts them first',
+      'opcoes.posicaoFim': 'Last',
+      'opcoes.posicaoInicio': 'First',
+      'opcoes.miniaturasRotulo': 'Thumbnail buttons',
+      'opcoes.miniaturasDesc': '“Add to queue” and “Play next” on hover',
+      'opcoes.secaoFila': 'Queue',
+      'opcoes.embaralhar': 'Shuffle',
+      'opcoes.exportar': 'Export',
+      'opcoes.importar': 'Import',
+      'opcoes.importarDica': 'Export and import the queue as a JSON file. Importing adds to the end, without duplicates.',
+      'opcoes.importarNaAba': 'Click Import to choose the file',
+      'opcoes.embaralhada': 'Queue shuffled',
+      'opcoes.poucosVideos': 'Add at least 2 videos to shuffle',
+      'opcoes.nadaExportar': 'The queue is empty',
+      'opcoes.exportada': 'Queue exported ({n} videos)',
+      'opcoes.importada': '{n} video(s) imported; {ignorados} skipped',
+      'opcoes.arquivoInvalido': 'Invalid file: choose a JSON exported by ProQueue',
+      'opcoes.erro': 'Could not complete the action',
     },
   };
 
@@ -241,7 +331,7 @@
 
   const idioma = idiomaDoUsuario(preferenciasDoNavegador());
 
-  escopo.DaQueueI18n = Object.freeze({
+  escopo.ProQueueI18n = Object.freeze({
     IDIOMAS,
     DICIONARIOS,
     idiomaDoUsuario,
