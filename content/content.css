@@ -1,4 +1,4 @@
-/* ---------- Thumbnail "add to queue" button ---------- */
+/* ---------- Botão "adicionar à fila" na miniatura ---------- */
 
 .daq-thumb-host {
   position: relative;
@@ -45,7 +45,7 @@
   height: 18px;
 }
 
-/* Label slides out on hover, like YouTube's "Watch later" / "Add to queue" */
+/* O rótulo desliza ao passar o mouse, como os botões "Assistir mais tarde" e "Adicionar à fila" do YouTube */
 .daq-add-label {
   max-width: 0;
   overflow: hidden;

@@ -1,13 +1,13 @@
-// Runs in the page's MAIN world (document_start). Things only possible here:
-//  1. Trigger YouTube's own SPA navigation (no full page reload).
-//  2. Wrap the Media Session "nexttrack" handler so media keys / OS controls play
-//     the next DaQueue video instead of YouTube's pick.
-//  3. Redirect YouTube's native "Add to queue" actions (3-dot menu item, thumbnail
-//     hover button) into DaQueue. Detection reads Polymer element data, which the
-//     isolated content script can't see — so it works in any UI language.
-// Talks to content.js via window.postMessage:
-//   in:  { source: 'daqueue', type: 'navigate' | 'state' | 'getHeatmap' | 'seek' }
-//   out: { source: 'daqueue-bridge', type: 'playNext' | 'add' | 'ended' | 'heatmap' }
+// Executa no mundo MAIN da página (document_start). Coisas possíveis somente aqui:
+//  1. Acionar a navegação SPA nativa do YouTube (sem recarregar a página inteira).
+//  2. Encapsular o handler "nexttrack" da Media Session, para que as teclas de mídia e os controles do sistema toquem
+//     o próximo vídeo da fila do DaQueue, em vez do escolhido pelo YouTube.
+//  3. Redirecionar as ações nativas "Adicionar à fila" do YouTube (item do menu de três pontos, botão
+//     ao passar o mouse na miniatura) para o DaQueue. A detecção lê os dados dos elementos Polymer, que o
+//     content script isolado não enxerga — por isso funciona em qualquer idioma da interface.
+// Comunica-se com content.js via window.postMessage:
+//   entrada: { source: 'daqueue', type: 'navigate' | 'state' | 'getHeatmap' | 'seek' }
+//   saída: { source: 'daqueue-bridge', type: 'playNext' | 'add' | 'ended' | 'heatmap' }
 (() => {
   if (window.__daqueueBridge) return;
   window.__daqueueBridge = true;
@@ -17,7 +17,7 @@
 
   const post = (msg) => window.postMessage({ source: 'daqueue-bridge', ...msg }, location.origin);
 
-  // ---------- 1. SPA navigation ----------
+  // ---------- 1. Navegação SPA ----------
 
   function navigate(id) {
     const url = `/watch?v=${id}`;
@@ -42,7 +42,7 @@
     );
   }
 
-  // ---------- 2. Media keys ----------
+  // ---------- 2. Teclas de mídia ----------
 
   const originalSetHandler = window.MediaSession?.prototype.setActionHandler;
   let nativeNext = null;
@@ -54,7 +54,7 @@
 
   function registerNext() {
     if (!originalSetHandler || !navigator.mediaSession) return;
-    // Keep the OS "next" control enabled whenever either DaQueue or YouTube can handle it.
+    // Mantém o controle "próximo" do sistema habilitado sempre que o DaQueue ou o YouTube puder tratá-lo.
     const handler = hasQueue || nativeNext ? queueAwareNext : null;
     try {
       originalSetHandler.call(navigator.mediaSession, 'nexttrack', handler);
@@ -71,10 +71,10 @@
     };
   }
 
-  // ---------- 2b. End-of-video detection ----------
-  // Seeking to the end (dragging the scrubber, arrow keys, End key) often never fires
-  // the <video> "ended" event — the player jumps straight to its own ENDED state.
-  // The player API's onStateChange (0 = ENDED) is reliable however the end is reached.
+  // ---------- 2b. Detecção do fim do vídeo ----------
+  // Buscar até o fim (arrastando a barra, com as setas ou a tecla End) muitas vezes não dispara
+  // o evento "ended" do <video> — o player pula direto para o próprio estado ENDED.
+  // O onStateChange da API do player (0 = ENDED) é confiável, não importa como o fim foi alcançado.
 
   const hookedPlayers = new WeakSet();
   function hookPlayer() {
@@ -87,11 +87,11 @@
     });
   }
   for (const type of ['yt-navigate-finish', 'yt-player-updated']) document.addEventListener(type, hookPlayer);
-  setInterval(hookPlayer, 2000); // cheap no-op once hooked; covers late player init
+  setInterval(hookPlayer, 2000); // operação barata após o gancho; cobre a inicialização tardia do player
 
-  // ---------- 2c. "Most replayed" heatmap (for Jump ahead) ----------
-  // Lives in the watch-page data: ytInitialData on first load, the yt-navigate-finish
-  // response after SPA navigations. Only readable from the main world.
+  // ---------- 2c. Heatmap "Mais repetidos" (para Avançar) ----------
+  // Fica nos dados da página do vídeo: ytInitialData no primeiro carregamento, a resposta do yt-navigate-finish
+  // após navegações SPA. Só pode ser lido a partir do mundo principal.
 
   let lastNavResponse = null;
   document.addEventListener('yt-navigate-finish', (e) => {
@@ -101,7 +101,7 @@
   function heatmapFor(id) {
     for (const data of [lastNavResponse, window.ytInitialData]) {
       if (!data) continue;
-      // Strict match: data that doesn't say which video it's for could be another video's.
+      // Correspondência estrita: dados que não dizem a qual vídeo pertencem podem ser de outro vídeo.
       const vid = data.currentVideoEndpoint?.watchEndpoint?.videoId;
       if (vid !== id) continue;
       for (const m of data.frameworkUpdates?.entityBatchUpdate?.mutations || []) {
@@ -119,11 +119,11 @@
     return [];
   }
 
-  // ---------- 3. Native "Add to queue" → DaQueue ----------
+  // ---------- 3. "Adicionar à fila" nativo → DaQueue ----------
 
-  // Elements that can carry a native add-to-queue command. Only the *closest* one is
-  // inspected: containers (cards, menus) also hold the command in their data and
-  // would otherwise hijack unrelated clicks.
+  // Elementos que podem carregar um comando nativo de adicionar à fila. Só o *mais próximo* é
+  // inspecionado: contêineres (cards, menus) também guardam o comando em seus dados e
+  // sequestrariam cliques não relacionados.
   const ACTION_EL =
     'ytd-menu-service-item-renderer, ytd-menu-navigation-item-renderer, yt-list-item-view-model, ' +
     'ytd-thumbnail-overlay-toggle-button-renderer, toggle-button-view-model, button-view-model';
@@ -131,8 +131,8 @@
     'ytd-rich-item-renderer, ytd-video-renderer, ytd-compact-video-renderer, ytd-grid-video-renderer, ' +
     'ytd-playlist-video-renderer, ytd-playlist-panel-video-renderer, yt-lockup-view-model';
 
-  // Bounded walk: element data can be huge (whole renderers), and this runs on every
-  // press of almost any YouTube button. Throwing getters are tolerated.
+  // Percurso limitado: os dados de um elemento podem ser enormes (renderizadores inteiros), e isso roda a cada
+  // clique em quase qualquer botão do YouTube. Getters que lançam exceção são tolerados.
   const MAX_VISITS = 4000;
   function findQueueCommand(obj, depth = 0, seen = new Set()) {
     if (!obj || typeof obj !== 'object' || depth > 12 || seen.has(obj) || seen.size >= MAX_VISITS) return null;
@@ -146,7 +146,7 @@
         if (found) return found;
       }
     } catch {
-      /* exotic object / throwing getter: not ours */
+      /* objeto exótico / getter que lança exceção: não é nosso */
     }
     return null;
   }
@@ -159,8 +159,8 @@
     }
   }
 
-  // Card whose 3-dot menu was opened last — fallback video id for menu items whose
-  // data doesn't carry one.
+  // Card cujo menu de três pontos foi aberto por último — id de vídeo alternativo para itens de menu
+  // cujos dados não trazem um.
   let lastCardVideoId = null;
   function cardVideoId(node) {
     const href = node?.closest?.(RENDERER)?.querySelector('a[href*="/watch?v="]')?.href;
@@ -172,11 +172,11 @@
     }
   }
 
-  // One press fires up to 6 events at the same element: inspect its data once.
+  // Um único pressionar dispara até 6 eventos no mesmo elemento: inspeciona os dados uma só vez.
   const TARGET_TTL_MS = 1000;
   const targetCache = new WeakMap(); // element -> { at, id }
 
-  // Returns the video id if this event targets a native add-to-queue control, else null.
+  // Retorna o id do vídeo se este evento tiver como alvo um controle nativo de adicionar à fila; senão, null.
   function nativeQueueTarget(target) {
     const el = target?.closest?.(ACTION_EL);
     if (!el || el.closest('#daqueue-panel, .daq-thumb-actions')) return null;
@@ -193,7 +193,7 @@
       const cmd = findQueueCommand(data);
       if (cmd) return ID_RE.test(cmd.videoId || '') ? cmd.videoId : cardVideoId(el) || lastCardVideoId;
     }
-    // Language-dependent fallback for markup whose data we can't read.
+    // Alternativa dependente do idioma, para marcações cujos dados não podemos ler.
     const label = (el.getAttribute('aria-label') || el.textContent || '').trim();
     if (/^(add to queue|adicionar à fila)$/i.test(label)) return cardVideoId(el) || lastCardVideoId;
     return null;
@@ -205,8 +205,8 @@
     else document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }));
   }
 
-  // Window-capture runs before YouTube's own (document-level Polymer gesture) handlers.
-  // Block the whole press sequence so YouTube never sees a tap; act only on click.
+  // A captura na janela roda antes dos handlers de gesto do próprio YouTube (no document, via Polymer).
+  // Bloqueia toda a sequência de pressionamento para que o YouTube nunca veja um toque; age somente no clique.
   function interceptNativeQueue(e) {
     if (e.type === 'pointerdown') {
       const id = cardVideoId(e.target);
@@ -225,14 +225,14 @@
     window.addEventListener(type, interceptNativeQueue, true);
   }
 
-  // ---------- messages from content script ----------
+  // ---------- mensagens do content script ----------
 
   window.addEventListener('message', (e) => {
     if (e.source !== window || e.data?.source !== 'daqueue') return;
     if (e.data.type === 'navigate' && ID_RE.test(e.data.videoId || '')) {
       navigate(e.data.videoId);
     } else if (e.data.type === 'seek' && Number.isFinite(e.data.time)) {
-      // Seek the way YouTube's own UI does; poking <video>.currentTime can stall its streaming.
+      // Busca do jeito que a própria interface do YouTube faz; alterar <video>.currentTime pode travar o streaming dele.
       const player = document.querySelector('ytd-watch-flexy #movie_player');
       if (typeof player?.seekTo === 'function') player.seekTo(e.data.time, true);
       else if (player?.querySelector('video')) player.querySelector('video').currentTime = e.data.time;

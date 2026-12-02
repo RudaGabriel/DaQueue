@@ -1,12 +1,12 @@
-// Segment-skip configuration shared by the content script (content/skip.js) and the popup.
-// Segment data comes from SponsorBlock (https://sponsor.ajay.app), licensed CC BY-NC-SA 4.0.
-// Exposes window.DaQueueSkip = { CATEGORIES, HIGHLIGHT, MODES, DEFAULTS, resolve, category }.
+// Configuração de pulo de trechos compartilhada pelo content script (content/skip.js) e pelo popup.
+// Os dados dos trechos vêm do SponsorBlock (https://sponsor.ajay.app), licenciado sob CC BY-NC-SA 4.0.
+// Expõe window.DaQueueSkip = { CATEGORIES, HIGHLIGHT, MODES, DEFAULTS, resolve, category }.
 (() => {
   'use strict';
   if (window.DaQueueSkip) return;
   const { t } = window.DaQueueI18n; // rótulos e descrições traduzidos (getters: leem o idioma ao usar)
 
-  // Colours match SponsorBlock's defaults so markers look familiar to its users.
+  // As cores correspondem aos padrões do SponsorBlock, para que as marcas sejam familiares aos seus usuários.
   const CATEGORIES = [
     {
       id: 'sponsor',
@@ -63,7 +63,7 @@
     color: '#ff1684',
   };
 
-  // auto: skip immediately · button: offer a "Skip" button · off: ignore
+  // auto: pular imediatamente · button: oferecer um botão "Pular" · off: ignorar
   const MODES = ['auto', 'button', 'off'];
 
   const DEFAULTS = {
@@ -81,10 +81,10 @@
     },
   };
 
-  // settings.skip is stored partially; always read it through resolve().
+  // settings.skip é armazenado parcialmente; sempre o leia por meio de resolve().
   const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 
-  // Anything malformed or unknown falls back to the defaults.
+  // Qualquer valor malformado ou desconhecido recorre aos padrões.
   function resolve(settings) {
     const s = isObject(settings?.skip) ? settings.skip : {};
     const stored = isObject(s.categories) ? s.categories : {};

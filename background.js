@@ -1,9 +1,9 @@
-// DaQueue service worker: single owner of all queue mutations.
+// Service worker do DaQueue: único responsável por todas as alterações da fila.
 //
-// Incognito: the extension runs in "spanning" mode (one worker for both), so the
-// queue is kept per context — normal windows use storage.local (persisted to disk),
-// incognito windows use storage.session (memory only, wiped when the last
-// incognito window closes). Settings are shared.
+// Modo anônimo: a extensão roda no modo "spanning" (um único worker para os dois), então a
+// fila é mantida por contexto: janelas normais usam storage.local (gravado em disco),
+// janelas anônimas usam storage.session (apenas na memória, apagado quando a última
+// janela anônima é fechada). As configurações são compartilhadas.
 
 // Textos da interface (pt-BR/en-US pelo idioma do navegador): define DaQueueI18n.
 importScripts('ui/i18n.js');
@@ -13,17 +13,17 @@ const DEFAULT_SETTINGS = { autoAdvance: true, collapsed: false };
 const ID_RE = /^[\w-]{11}$/;
 const YT_ORIGIN = 'https://www.youtube.com';
 const FETCH_TIMEOUT_MS = 8000;
-const MAX_TEXT = 300; // cap for titles/channels coming from page DOM
+const MAX_TEXT = 300; // limite para títulos e canais vindos do DOM da página
 
-// Content scripts need this to read the incognito queue from storage.session.
+// Os content scripts precisam disso para ler a fila anônima em storage.session.
 chrome.storage.session
   .setAccessLevel({ accessLevel: 'TRUSTED_AND_UNTRUSTED_CONTEXTS' })
-  .catch((err) => console.warn('[DaQueue] setAccessLevel', err));
+  .catch((err) => console.warn('[DaQueue] acesso ao storage.session', err));
 
 const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const cleanText = (v) => (typeof v === 'string' ? v.trim().slice(0, MAX_TEXT) : '');
 
-// A hung server must never leave a request (and the caller awaiting it) pending forever.
+// Um servidor travado nunca pode deixar uma requisição (e quem a aguarda) pendente para sempre.
 function fetchWithTimeout(url) {
   return fetch(url, { credentials: 'omit', signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
 }
@@ -44,12 +44,12 @@ function parseVideoId(url) {
 
 async function getQueue(incognito) {
   const { queue } = await queueArea(incognito).get('queue');
-  // Corrupt/foreign data must not break every handler: keep only well-formed items.
+  // Dados corrompidos ou de outra origem não podem quebrar todos os handlers: mantém apenas os itens bem formados.
   return Array.isArray(queue) ? queue.filter((v) => isObject(v) && ID_RE.test(v.id || '')) : [];
 }
 
-// Serialize every read-modify-write cycle (queue *and* settings) so concurrent
-// messages can't clobber each other. Tasks must never call serialize() themselves.
+// Serializa todo ciclo de leitura e escrita (fila *e* configurações), para que mensagens concorrentes
+// não se sobrescrevam. As tarefas nunca devem chamar serialize() por conta própria.
 let lock = Promise.resolve();
 function serialize(task) {
   const run = lock.then(task);
@@ -78,8 +78,8 @@ async function fetchMeta(id) {
   }
 }
 
-// next=true puts the video at the front ("play next"); if it's already queued it's
-// moved to the front instead of duplicated.
+// next=true coloca o vídeo no início ("tocar em seguida"); se ele já estiver na fila, é
+// movido para o início em vez de duplicado.
 async function addVideo(incognito, id, hint, next = false) {
   if (typeof id !== 'string' || !ID_RE.test(id)) return { status: 'invalid' };
   hint = isObject(hint) ? hint : {};
@@ -120,19 +120,19 @@ function addResultText(res) {
   }
 }
 
-// Dominant thumbnail hue for YouTube-style tinted highlights. Done here because
-// the service worker can read i.ytimg.com pixels (host permission bypasses CORS);
-// a content script's canvas would be tainted.
+// Matiz dominante da miniatura, para os destaques com tom do estilo do YouTube. Feito aqui porque
+// o service worker consegue ler os pixels de i.ytimg.com (a permissão de host dispensa o CORS);
+// o canvas de um content script ficaria contaminado.
 const colorCache = new Map();
 const COLOR_CACHE_MAX = 500;
 
 function thumbColor(id) {
   if (typeof id !== 'string' || !ID_RE.test(id)) return null;
   if (!colorCache.has(id)) {
-    if (colorCache.size >= COLOR_CACHE_MAX) colorCache.delete(colorCache.keys().next().value); // oldest
+    if (colorCache.size >= COLOR_CACHE_MAX) colorCache.delete(colorCache.keys().next().value); // mais antigo
     const job = computeThumbColor(id).catch(() => null);
     colorCache.set(id, job);
-    // Don't remember failures (network blips): the next request retries.
+    // Não guarda falhas (oscilações de rede): a próxima requisição tenta de novo.
     job.then((c) => {
       if (!c && colorCache.get(id) === job) colorCache.delete(id);
     });
@@ -150,7 +150,7 @@ async function computeThumbColor(id) {
   bitmap.close();
   const { data } = ctx.getImageData(0, 0, w, h);
 
-  // Circular mean of hue, weighted by saturation² so vivid colours dominate.
+  // Média circular do matiz, ponderada por saturação² para que cores vivas tenham mais peso.
   let x = 0, y = 0, satSum = 0, count = 0;
   for (let i = 0; i < data.length; i += 4) {
     const r = data[i] / 255, g = data[i + 1] / 255, b = data[i + 2] / 255;
@@ -170,15 +170,15 @@ async function computeThumbColor(id) {
     count++;
   }
   const avgSat = count ? satSum / count : 0;
-  if (avgSat < 0.1) return { h: 0, s: 0 }; // near-greyscale thumbnail → neutral highlight
+  if (avgSat < 0.1) return { h: 0, s: 0 }; // miniatura quase em tons de cinza → destaque neutro
   const hueDeg = ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
   return { h: Math.round(hueDeg), s: Math.round(Math.min(Math.max(avgSat * 100, 25), 60)) };
 }
 
-// ---- Segment skipping: SponsorBlock lookup ----
-// Privacy: only the first 4 hex chars of sha256(videoId) are sent; SponsorBlock returns
-// segments for every video sharing that prefix and we pick ours out locally.
-// Data: https://sponsor.ajay.app, CC BY-NC-SA 4.0.
+// ---- Pulo de trechos: consulta ao SponsorBlock ----
+// Privacidade: apenas os 4 primeiros caracteres hexadecimais de sha256(videoId) são enviados; o SponsorBlock retorna
+// os trechos de todos os vídeos com esse prefixo, e escolhemos os nossos localmente.
+// Dados licenciados sob CC BY-NC-SA 4.0: https://sponsor.ajay.app.
 const SB_API = 'https://sponsor.ajay.app/api/skipSegments';
 const SB_CATEGORIES = ['sponsor', 'selfpromo', 'interaction', 'intro', 'outro', 'preview', 'filler', 'music_offtopic', 'poi_highlight'];
 const SEGMENT_TTL = 10 * 60 * 1000;
@@ -191,8 +191,8 @@ async function sha256Hex(text) {
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-// Resolves to an array (definitive answer, possibly empty) or null (transient
-// failure: offline, timeout, 5xx, 429…) so the caller knows it may retry.
+// Resolve para um array (resposta definitiva, possivelmente vazia) ou null (falha transitória:
+// offline, tempo esgotado, 5xx, 429…), para que o chamador saiba que pode tentar de novo.
 function getSegments(id) {
   if (typeof id !== 'string' || !ID_RE.test(id)) return Promise.resolve([]);
   const hit = segmentCache.get(id);
@@ -218,8 +218,8 @@ async function fetchSegments(id) {
       segments = (Array.isArray(entry?.segments) ? entry.segments : [])
         .filter((s) => isObject(s) && Array.isArray(s.segment) && s.segment.length === 2)
         .map((s) => ({
-          // Unique per segment even if the API ever omits UUID ('' would make one
-          // "watch this segment" choice apply to every UUID-less segment).
+          // Única por trecho, mesmo que a API omita o UUID (uma string vazia faria com que
+          // uma única escolha de "assistir a este trecho" valesse para todos os trechos sem UUID).
           uuid: typeof s.UUID === 'string' && s.UUID ? s.UUID : `${s.category}:${s.segment[0]}:${s.segment[1]}`,
           category: s.category,
           actionType: s.actionType,
@@ -230,23 +230,23 @@ async function fetchSegments(id) {
         .filter((s) => Number.isFinite(s.start) && Number.isFinite(s.end) && s.start >= 0 && s.end >= s.start)
         .sort((a, b) => a.start - b.start);
     } else if (res.status !== 404) {
-      return null; // server trouble: don't cache, caller may retry
+      return null; // problema no servidor: não guarda em cache, o chamador pode tentar de novo
     }
     if (segmentCache.size >= SEGMENT_CACHE_MAX) segmentCache.delete(segmentCache.keys().next().value);
     segmentCache.set(id, { at: Date.now(), segments });
     return segments;
   } catch {
-    return null; // network error / timeout / bad JSON
+    return null; // erro de rede / tempo esgotado / JSON inválido
   }
 }
 
-// Only known keys with the right types get stored; anything else is dropped.
+// Só são gravadas as chaves conhecidas, com os tipos corretos; o restante é descartado.
 function cleanSettingsPatch(patch) {
   const out = {};
   if (!isObject(patch)) return out;
   if (typeof patch.autoAdvance === 'boolean') out.autoAdvance = patch.autoAdvance;
   if (typeof patch.collapsed === 'boolean') out.collapsed = patch.collapsed;
-  if (isObject(patch.skip)) out.skip = patch.skip; // validated on read by DaQueueSkip.resolve()
+  if (isObject(patch.skip)) out.skip = patch.skip; // validado na leitura por DaQueueSkip.resolve()
   return out;
 }
 
@@ -259,7 +259,7 @@ function setSettings(patch) {
   });
 }
 
-// Each handler gets (message, incognito) — incognito comes from the sender tab.
+// Cada handler recebe (message, incognito); incognito vem da aba do remetente.
 const handlers = {
   add: async (m, inc) => {
     const res = await addVideo(inc, m.id, m.hint, !!m.next);
@@ -270,8 +270,8 @@ const handlers = {
       const i = q.findIndex((v) => v.id === m.id);
       if (i >= 0) q.splice(i, 1);
     }),
-  // The id (when sent) is authoritative: if the queue changed since the sender
-  // computed `from`, locate the dragged item by id instead of moving a stranger.
+  // O id (quando enviado) é determinante: se a fila mudou desde que o remetente
+  // calculou `from`, localiza o item arrastado pelo id em vez de mover outro item.
   move: (m, inc) =>
     mutate(inc, (q) => {
       if (!Number.isInteger(m.to)) return;
@@ -294,10 +294,10 @@ const handlers = {
 };
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
-  // hasOwn: 'constructor', 'toString'… must not resolve through the prototype chain.
+  // hasOwn: 'constructor', 'toString'… não podem ser resolvidos pela cadeia de protótipos.
   if (!isObject(msg) || typeof msg.type !== 'string' || !Object.hasOwn(handlers, msg.type)) return false;
   const handler = handlers[msg.type];
-  // Tabs report their own mode; the popup (no tab) passes it explicitly.
+  // As abas informam o próprio modo; o popup (sem aba) o passa explicitamente.
   const incognito = sender.tab ? !!sender.tab.incognito : !!msg.incognito;
   let result;
   try {
@@ -315,7 +315,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   return true;
 });
 
-// ---- Badge: global text for normal windows, per-tab override for incognito tabs ----
+// ---- Badge: texto global para janelas normais, substituído por aba nas abas anônimas ----
 const badgeText = (queue) => (queue.length ? String(queue.length) : '');
 
 async function updateBadges() {
@@ -327,10 +327,10 @@ async function updateBadges() {
   }
 }
 
-// Coalesce: storage bursts would otherwise run overlapping updates out of order.
+// Agrupa as atualizações: rajadas do storage fariam atualizações sobrepostas rodarem fora de ordem.
 let badgeRun = Promise.resolve();
 function scheduleBadges() {
-  badgeRun = badgeRun.then(updateBadges).catch((err) => console.warn('[DaQueue] badge', err));
+  badgeRun = badgeRun.then(updateBadges).catch((err) => console.warn('[DaQueue] contador do ícone', err));
 }
 
 chrome.action.setBadgeBackgroundColor({ color: '#cc0000' }).catch(() => {});
@@ -338,19 +338,19 @@ scheduleBadges();
 chrome.storage.onChanged.addListener((changes, area) => {
   if ((area === 'local' || area === 'session') && changes.queue) scheduleBadges();
 });
-// Any status change (not only 'complete'): a fresh incognito tab must never show
-// the normal queue's count, even briefly.
+// Qualquer mudança de status (não só 'complete'): uma aba anônima nova nunca pode mostrar
+// nem por um instante a contagem da fila normal.
 chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
   if (!tab?.incognito || !info.status) return;
   try {
     await chrome.action.setBadgeText({ tabId, text: badgeText(await getQueue(true)) });
   } catch {
-    /* tab closed meanwhile */
+    /* aba fechada nesse meio tempo */
   }
 });
 
-// Incognito queue dies with the incognito session (through the lock, so an
-// in-flight mutation can't write it back afterwards).
+// A fila anônima morre com a sessão anônima (pelo lock, para que uma mutação em
+// andamento não a regrave depois).
 chrome.windows.onRemoved.addListener(async () => {
   try {
     const windows = await chrome.windows.getAll();
@@ -360,16 +360,16 @@ chrome.windows.onRemoved.addListener(async () => {
   }
 });
 
-// ---- Install: context menus + default settings ----
-// Menus first and independent of settings: a storage error must not leave the
-// extension without its menus until the next update.
+// ---- Instalação: menus de contexto + configurações padrão ----
+// Os menus vêm primeiro e são independentes das configurações: um erro de storage não pode deixar a
+// extensão sem os menus até a próxima atualização.
 // Cria (ou recria) os menus de contexto; chamada na instalação e a cada início do
 // navegador, para refletir uma mudança de idioma.
 function criarMenus() {
   const link = { contexts: ['link'], targetUrlPatterns: ['*://www.youtube.com/watch*', '*://youtu.be/*'] };
   const page = { contexts: ['page'], documentUrlPatterns: ['*://www.youtube.com/watch*'] };
   const logError = () => {
-    if (chrome.runtime.lastError) console.warn('[DaQueue] menu', chrome.runtime.lastError.message);
+    if (chrome.runtime.lastError) console.warn('[DaQueue] menu de contexto', chrome.runtime.lastError.message);
   };
   chrome.contextMenus.removeAll(() => {
     logError();
@@ -382,7 +382,7 @@ function criarMenus() {
 
 chrome.runtime.onInstalled.addListener(() => {
   criarMenus();
-  setSettings({}).catch((err) => console.warn('[DaQueue] settings init', err));
+  setSettings({}).catch((err) => console.warn('[DaQueue] configurações iniciais', err));
 });
 chrome.runtime.onStartup.addListener(criarMenus);
 
@@ -404,7 +404,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   }
 });
 
-// ---- Keyboard shortcut ----
+// ---- Atalho de teclado ----
 chrome.commands.onCommand.addListener(async (command, tab) => {
   if (command !== 'play-next') return;
   try {
@@ -412,16 +412,16 @@ chrome.commands.onCommand.addListener(async (command, tab) => {
     if (!tab || tab.id == null) return;
     if (tab.url?.startsWith(`${YT_ORIGIN}/`)) {
       try {
-        // The content script answers {ok:true}; anything else means it isn't there.
+        // O content script responde {ok:true}; qualquer outra resposta significa que ele não está lá.
         const ack = await chrome.tabs.sendMessage(tab.id, { type: 'playNext' });
         if (ack?.ok) return;
       } catch {
-        // No content script in tab (e.g. not reloaded after install) — fall through.
+        // Nenhum content script na aba (ex.: não recarregada após a instalação) — segue pelo fallback.
       }
     }
     const item = await handlers.next(null, !!tab.incognito);
     if (item?.id) await chrome.tabs.create({ windowId: tab.windowId, url: `${YT_ORIGIN}/watch?v=${item.id}` });
   } catch (err) {
-    console.warn('[DaQueue] play-next', err);
+    console.warn('[DaQueue] atalho Tocar próximo', err);
   }
 });

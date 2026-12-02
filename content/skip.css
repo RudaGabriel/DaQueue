@@ -1,4 +1,4 @@
-/* v2 segment skipping: buttons and notice live inside #movie_player so they also show in fullscreen. */
+/* v2 pulo de trechos: os botões e o aviso ficam dentro de #movie_player, para aparecerem também em tela cheia. */
 
 .daq-player-actions {
   position: absolute;
@@ -12,7 +12,7 @@
   pointer-events: none;
 }
 
-/* bottom offsets are set by skip.js (layoutOverlay) to clear YouTube's own overlays */
+/* as posições inferiores são definidas por skip.js (layoutOverlay) para ficar acima dos overlays do próprio YouTube */
 
 .daq-skip-btn {
   pointer-events: auto;
@@ -43,7 +43,7 @@
   fill: currentColor;
 }
 
-/* Jump ahead follows the player controls: hidden while they auto-hide. Skip stays visible. */
+/* Avançar acompanha os controles do player: fica oculto enquanto eles se escondem automaticamente. O botão de pular permanece visível. */
 #movie_player.ytp-autohide .daq-jump-btn {
   opacity: 0;
   pointer-events: none;
@@ -79,13 +79,13 @@
   background: rgba(255, 255, 255, 0.12);
 }
 
-/* display:flex above would otherwise override the hidden attribute */
+/* o display:flex acima sobrescreveria o atributo hidden */
 .daq-skip-btn[hidden],
 .daq-skip-notice[hidden] {
   display: none !important;
 }
 
-/* Progress-bar segment marks */
+/* Marcações dos segmentos na barra de progresso */
 .daq-seg-markers {
   position: absolute;
   inset: 0;

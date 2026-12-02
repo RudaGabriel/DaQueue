@@ -1,11 +1,11 @@
-# OS / editor
+# Sistema operacional / editor
 .DS_Store
 Thumbs.db
 desktop.ini
 .vscode/
 .idea/
 
-# Packaged builds and signing keys: never commit a .pem
+# Pacotes gerados e chaves de assinatura: nunca envie um .pem
 *.zip
 *.crx
 *.pem
