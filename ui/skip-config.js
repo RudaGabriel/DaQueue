@@ -4,19 +4,64 @@
 (() => {
   'use strict';
   if (window.DaQueueSkip) return;
+  const { t } = window.DaQueueI18n; // rótulos e descrições traduzidos (getters: leem o idioma ao usar)
 
   // Colours match SponsorBlock's defaults so markers look familiar to its users.
   const CATEGORIES = [
-    { id: 'sponsor', label: 'Sponsor', desc: 'Paid promotions and sponsored reads', color: '#00d400' },
-    { id: 'selfpromo', label: 'Self-promotion', desc: 'Merch, Patreon, the creator’s own products', color: '#ffff00' },
-    { id: 'interaction', label: 'Interaction reminder', desc: '“Like and subscribe”, “comment below”', color: '#cc00ff' },
-    { id: 'intro', label: 'Intro', desc: 'Intro animations and pauses', color: '#00ffff' },
-    { id: 'outro', label: 'Endcards / credits', desc: 'End screens and credits', color: '#0202ed' },
-    { id: 'preview', label: 'Preview / recap', desc: 'Clips of what’s coming or what happened', color: '#008fd6' },
-    { id: 'filler', label: 'Filler tangent', desc: 'Off-topic jokes and tangents', color: '#7300ff' },
-    { id: 'music_offtopic', label: 'Non-music section', desc: 'Talking parts of music videos', color: '#ff9900' },
+    {
+      id: 'sponsor',
+      get label() { return t('categoria.sponsor.rotulo'); },
+      get desc() { return t('categoria.sponsor.desc'); },
+      color: '#00d400',
+    },
+    {
+      id: 'selfpromo',
+      get label() { return t('categoria.selfpromo.rotulo'); },
+      get desc() { return t('categoria.selfpromo.desc'); },
+      color: '#ffff00',
+    },
+    {
+      id: 'interaction',
+      get label() { return t('categoria.interaction.rotulo'); },
+      get desc() { return t('categoria.interaction.desc'); },
+      color: '#cc00ff',
+    },
+    {
+      id: 'intro',
+      get label() { return t('categoria.intro.rotulo'); },
+      get desc() { return t('categoria.intro.desc'); },
+      color: '#00ffff',
+    },
+    {
+      id: 'outro',
+      get label() { return t('categoria.outro.rotulo'); },
+      get desc() { return t('categoria.outro.desc'); },
+      color: '#0202ed',
+    },
+    {
+      id: 'preview',
+      get label() { return t('categoria.preview.rotulo'); },
+      get desc() { return t('categoria.preview.desc'); },
+      color: '#008fd6',
+    },
+    {
+      id: 'filler',
+      get label() { return t('categoria.filler.rotulo'); },
+      get desc() { return t('categoria.filler.desc'); },
+      color: '#7300ff',
+    },
+    {
+      id: 'music_offtopic',
+      get label() { return t('categoria.music_offtopic.rotulo'); },
+      get desc() { return t('categoria.music_offtopic.desc'); },
+      color: '#ff9900',
+    },
   ];
-  const HIGHLIGHT = { id: 'poi_highlight', label: 'Highlight', color: '#ff1684' };
+  const HIGHLIGHT = {
+    id: 'poi_highlight',
+    get label() { return t('categoria.poi_highlight.rotulo'); },
+    color: '#ff1684',
+  };
 
   // auto: skip immediately · button: offer a "Skip" button · off: ignore
   const MODES = ['auto', 'button', 'off'];

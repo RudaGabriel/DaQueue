@@ -1,0 +1,10 @@
+{
+  "extDescription": {
+    "message": "Persistent, reorderable video queue for YouTube, plus sponsor and segment skipping.",
+    "description": "Description shown in the extensions list and the store."
+  },
+  "cmdPlayNext": {
+    "message": "Play next video in queue",
+    "description": "Description of the keyboard shortcut."
+  }
+}

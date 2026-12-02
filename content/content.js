@@ -10,6 +10,7 @@
   window.__daqueueLoaded = true;
 
   const { el, icon, toast, createQueueView } = window.DaQueueUI;
+  const { t } = window.DaQueueI18n;
 
   const ID_RE = /^[\w-]{11}$/;
   const DEFAULT_SETTINGS = { autoAdvance: true, collapsed: false };
@@ -67,7 +68,7 @@
     dead = true;
     queue = []; // every takeover checks queue.length → YouTube's own controls work again
     syncBridge(); // bridge stops redirecting media keys
-    toast('DaQueue was updated — reload this tab');
+    toast(t('pagina.atualizada'));
   }
 
   setInterval(() => {
@@ -98,7 +99,7 @@
     if (!id) return;
     const res = await send({ type: 'add', id, hint, next });
     if (res?.text) toast(res.text);
-    else if (res === undefined && !dead) toast('Could not add video');
+    else if (res === undefined && !dead) toast(t('pagina.erroAdicionar'));
   }
 
   // Fallback: if YouTube's SPA router ignored us, do a normal page load — but only if
@@ -146,8 +147,8 @@
     }
     unlockNav();
     if (dead) return;
-    if (item === null) toast('Queue is empty');
-    else toast('Could not play next video');
+    if (item === null) toast(t('pagina.filaVazia'));
+    else toast(t('pagina.erroProximo'));
   }
 
   async function playItem(id) {
@@ -172,8 +173,8 @@
           el('span', { class: 'daq-add-label', text: label }),
         ]);
       const actions = el('div', { class: 'daq-thumb-actions' }, [
-        thumbBtn('add', 'queueAdd', 'Add to queue'),
-        thumbBtn('next', 'playNext', 'Play next'),
+        thumbBtn('add', 'queueAdd', t('pagina.adicionarFila')),
+        thumbBtn('next', 'playNext', t('pagina.tocarSeguinte')),
       ]);
       // Swallow every click inside the stack (incl. the gap) so the thumbnail link never fires.
       actions.addEventListener('click', (e) => {

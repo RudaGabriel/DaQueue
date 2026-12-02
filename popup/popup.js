@@ -8,6 +8,9 @@
   'use strict';
 
   const { el, icon, toast, createQueueView } = window.DaQueueUI;
+  const { t } = window.DaQueueI18n;
+  // Idioma do documento do popup (pt-BR ou en-US), igual ao da interface.
+  document.documentElement.lang = window.DaQueueI18n.idioma;
   const YT = 'https://www.youtube.com';
   const DEFAULT_SETTINGS = { autoAdvance: true, collapsed: false };
 
@@ -44,7 +47,7 @@
   }
 
   // ---- view ----
-  const openYouTube = el('button', { class: 'daq-pill', type: 'button' }, [icon('play'), el('span', { text: 'Open YouTube' })]);
+  const openYouTube = el('button', { class: 'daq-pill', type: 'button' }, [icon('play'), el('span', { text: t('popup.abrirYouTube') })]);
   openYouTube.addEventListener('click', () => {
     chrome.tabs.create({ url: `${YT}/`, windowId: win.id });
     window.close();
@@ -61,7 +64,7 @@
       await task();
     } catch (err) {
       console.warn('[DaQueue]', err);
-      toast('Could not play video');
+      toast(t('popup.erroReproduzir'));
     } finally {
       playing = false;
     }
@@ -80,8 +83,8 @@
       exclusive(async () => {
         const item = await send({ type: 'next' });
         if (item?.id) await play(item.id);
-        else if (item === null) toast('Queue is empty');
-        else toast('Could not play next video');
+        else if (item === null) toast(t('popup.filaVazia'));
+        else toast(t('popup.erroProximo'));
       }),
     async onAddCurrent() {
       if (!now) return;
@@ -97,7 +100,7 @@
   // YouTube channel-page style: text tabs with a sliding underline. On switch the panes
   // slide/cross-fade and the popup height animates between the two panes' natural sizes.
   const skipUI = buildSkipSettings((skip) => send({ type: 'setSettings', patch: { skip } }));
-  const TABS = [['queue', 'Queue'], ['skip', 'Skipping']];
+  const TABS = [['queue', t('popup.abaFila')], ['skip', t('popup.abaPular')]];
   const tabBar = el('div', { class: 'daq-tabs', role: 'tablist' });
   const indicator = el('div', { class: 'daq-tab-indicator', 'aria-hidden': 'true' });
   const panes = {
@@ -152,7 +155,7 @@
       return;
     }
 
-    const order = TABS.map(([t]) => t);
+    const order = TABS.map(([chave]) => chave);
     const dir = Math.sign(order.indexOf(id) - order.indexOf(prevId));
     panesEl.classList.add('daq-switching');
     const fromHeight = panesEl.offsetHeight;
@@ -250,13 +253,13 @@
     master.addEventListener('change', () => commit({ ...cfg, enabled: master.checked }));
     const header = el('div', { class: 'daq-header' }, [
       el('div', { class: 'daq-heading' }, [
-        el('div', { class: 'daq-title', text: 'Segment skipping' }),
-        el('div', { class: 'daq-sub', text: 'Sponsors, intros and more' }),
+        el('div', { class: 'daq-title', text: t('popup.skipTitulo') }),
+        el('div', { class: 'daq-sub', text: t('popup.skipSubtitulo') }),
       ]),
-      el('label', { class: 'daq-toggle', title: 'Turn segment skipping on or off' }, [master, el('span', { class: 'daq-switch' })]),
+      el('label', { class: 'daq-toggle', title: t('popup.skipAtivarDica') }, [master, el('span', { class: 'daq-switch' })]),
     ]);
 
-    const MODE_LABELS = { auto: 'Auto', button: 'Button', off: 'Off' };
+    const MODE_LABELS = { auto: t('popup.modoAuto'), button: t('popup.modoBotao'), off: t('popup.modoDesligado') };
     const rows = SK.CATEGORIES.map((cat) => {
       const buttons = SK.MODES.map((m) => {
         const b = el('button', { type: 'button', 'data-mode': m, text: MODE_LABELS[m] });
@@ -280,14 +283,14 @@
     const jumpRow = el('div', { class: 'daq-cat' }, [
       jumpDot,
       el('div', { class: 'daq-cat-text' }, [
-        el('div', { class: 'daq-cat-label', text: 'Jump ahead' }),
-        el('div', { class: 'daq-cat-desc', title: 'Button to jump to the highlight or the most-replayed part', text: 'Button to jump to the highlight or the most-replayed part' }),
+        el('div', { class: 'daq-cat-label', text: t('popup.avancarRotulo') }),
+        el('div', { class: 'daq-cat-desc', title: t('popup.avancarDesc'), text: t('popup.avancarDesc') }),
       ]),
       el('label', { class: 'daq-toggle' }, [jumpInput, el('span', { class: 'daq-switch' })]),
     ]);
 
     const link = el('a', { href: 'https://sponsor.ajay.app', target: '_blank', rel: 'noopener', text: 'SponsorBlock' });
-    const credit = el('div', { class: 'daq-credit' }, ['Segment data from ', link, ' (CC BY-NC-SA 4.0), crowdsourced by its community.']);
+    const credit = el('div', { class: 'daq-credit' }, [t('popup.creditoAntes'), link, t('popup.creditoDepois')]);
 
     const body = el('div', { class: 'daq-settings-body' }, [...rows.map((r) => r.row), jumpRow]);
     const root = el('div', { class: 'daq-settings' }, [header, body, credit]);
@@ -309,6 +312,7 @@
   console.error('[DaQueue] popup', err);
   const msg = document.createElement('div');
   msg.className = 'daq-empty';
-  msg.textContent = 'DaQueue could not load. Close and reopen this popup.';
+  // Pode falhar antes de t existir; usa DaQueueI18n direto.
+  msg.textContent = window.DaQueueI18n.t('popup.erroCarregar');
   document.body?.append(msg);
 });

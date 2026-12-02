@@ -80,6 +80,7 @@
   // returns { el, setState({ queue, settings }), setNowPlaying(now | null), setPaused(bool) }
 
   function createQueueView(opts) {
+    const { t } = window.DaQueueI18n;
     const { mode = 'panel', send, onPlayItem, onPlayNext, onAddCurrent, onTogglePlay, emptyExtra } = opts;
     const isPanel = mode === 'panel';
 
@@ -99,23 +100,23 @@
     const autoInput = el('input', { type: 'checkbox' });
     const toggle = el(
       'label',
-      { class: 'daq-toggle', title: 'Play the next queued video when the current one ends' },
-      [el('span', { text: 'Auto-advance' }), autoInput, el('span', { class: 'daq-switch' })]
+      { class: 'daq-toggle', title: t('fila.avancoAutomaticoDica') },
+      [el('span', { text: t('fila.avancoAutomatico') }), autoInput, el('span', { class: 'daq-switch' })]
     );
     const header = el('div', { class: 'daq-header' }, [collapseBtn, heading, toggle]);
 
     const pill = (iconName, label, extraClass = '') =>
       el('button', { class: `daq-pill ${extraClass}`, type: 'button' }, [icon(iconName), el('span', { text: label })]);
-    const addBtn = onAddCurrent ? pill('add', 'Add this video') : null;
-    const nextBtn = pill('next', 'Play next');
-    const clearBtn = pill('delete', 'Clear', 'daq-clear');
+    const addBtn = onAddCurrent ? pill('add', t('fila.adicionarEste')) : null;
+    const nextBtn = pill('next', t('fila.tocarSeguinte'));
+    const clearBtn = pill('delete', t('fila.limpar'), 'daq-clear');
     const actions = el('div', { class: 'daq-actions' }, [addBtn, nextBtn, clearBtn]);
 
     const nowEl = el('div', { class: 'daq-now' });
-    const upNextEl = el('div', { class: 'daq-section', text: 'Up next' });
+    const upNextEl = el('div', { class: 'daq-section', text: t('fila.aSeguir') });
     const listEl = el('ol', { class: 'daq-list' });
     const emptyEl = el('div', { class: 'daq-empty' }, [
-      el('div', { text: 'Queue is empty. Hover a thumbnail on YouTube and click the queue button to add videos.' }),
+      el('div', { text: t('fila.vazioMensagem') }),
       emptyExtra,
     ]);
 
@@ -151,15 +152,15 @@
       if (clearBtn.classList.contains('daq-confirm')) {
         clearTimeout(clearTimer);
         clearBtn.classList.remove('daq-confirm');
-        label.textContent = 'Clear';
+        label.textContent = t('fila.limpar');
         send({ type: 'clear' });
         return;
       }
       clearBtn.classList.add('daq-confirm');
-      label.textContent = 'Clear all?';
+      label.textContent = t('fila.limparTudo');
       clearTimer = setTimeout(() => {
         clearBtn.classList.remove('daq-confirm');
-        label.textContent = 'Clear';
+        label.textContent = t('fila.limpar');
       }, 3000);
     }
 
@@ -198,7 +199,7 @@
           el('div', { class: 'daq-item-title', text: video.title }),
           el('div', { class: 'daq-item-channel', text: video.channel }),
         ]),
-        el('button', { class: 'daq-icon-btn daq-remove', type: 'button', title: 'Remove from queue', 'aria-label': 'Remove from queue' }, icon('close')),
+        el('button', { class: 'daq-icon-btn daq-remove', type: 'button', title: t('fila.remover'), 'aria-label': t('fila.remover') }, icon('close')),
       ]);
       li.dataset.id = video.id;
       applyTint(li, video.id);
@@ -445,7 +446,7 @@
       let controls = null;
       if (onTogglePlay) {
         playPauseBtn = el('button', { class: 'daq-icon-btn daq-ctrl', type: 'button' });
-        ctrlNextBtn = el('button', { class: 'daq-icon-btn daq-ctrl', type: 'button', title: 'Play next in queue', 'aria-label': 'Play next in queue' }, icon('next'));
+        ctrlNextBtn = el('button', { class: 'daq-icon-btn daq-ctrl', type: 'button', title: t('fila.tocarSeguinteFila'), 'aria-label': t('fila.tocarSeguinteFila') }, icon('next'));
         playPauseBtn.addEventListener('click', () => onTogglePlay());
         ctrlNextBtn.addEventListener('click', () => onPlayNext());
         controls = el('div', { class: 'daq-ctrls' }, [playPauseBtn, ctrlNextBtn]);
@@ -460,7 +461,7 @@
         controls,
       ]);
       applyTint(row, now.id);
-      nowEl.replaceChildren(el('div', { class: 'daq-section', text: 'Now playing' }), row);
+      nowEl.replaceChildren(el('div', { class: 'daq-section', text: t('fila.tocandoAgora') }), row);
       renderPaused();
       renderControls();
     }
@@ -468,7 +469,7 @@
     function renderPaused() {
       root.classList.toggle('daq-paused', paused);
       if (playPauseBtn) {
-        const label = paused ? 'Play' : 'Pause';
+        const label = paused ? t('fila.reproduzir') : t('fila.pausar');
         playPauseBtn.replaceChildren(icon(paused ? 'play' : 'pause'));
         playPauseBtn.title = label;
         playPauseBtn.setAttribute('aria-label', label);
@@ -493,12 +494,15 @@
       root.classList.toggle('daq-collapsed', collapsed);
       if (collapseBtn) {
         collapseBtn.setAttribute('aria-expanded', String(!collapsed));
-        collapseBtn.title = collapsed ? 'Expand queue' : 'Collapse queue';
+        collapseBtn.title = collapsed ? t('fila.expandir') : t('fila.recolher');
       }
       autoInput.checked = !!settings.autoAdvance;
+      const contagem = n === 1 ? t('fila.videos1') : t('fila.videosN', { n });
       subEl.textContent = !n
-        ? 'Empty'
-        : `${n} video${n > 1 ? 's' : ''}` + (collapsed ? ` · Next: ${queue[0].title}` : '');
+        ? t('fila.vazia')
+        : collapsed
+          ? t('fila.contagemProximo', { contagem, titulo: queue[0].title })
+          : contagem;
       nextBtn.disabled = !n;
       clearBtn.disabled = !n;
       emptyEl.hidden = n > 0;

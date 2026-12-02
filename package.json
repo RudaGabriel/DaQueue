@@ -1,0 +1,23 @@
+{
+  "name": "daqueue",
+  "version": "2.1.0",
+  "description": "Extensão do Chrome com fila de vídeos persistente e reordenável para o YouTube, com pulo de patrocínios e outros trechos.",
+  "private": true,
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "verificar": "node testes/verificar-projeto.js",
+    "lint": "eslint .",
+    "test": "node testes/verificar-projeto.js && node --test",
+    "test:navegador": "node testes/navegador/e2e.js",
+    "qualidade": "npm run lint && npm test && npm run test:navegador"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.5",
+    "eslint": "9.39.5",
+    "globals": "17.14.0",
+    "playwright": "1.63.0"
+  }
+}

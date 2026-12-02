@@ -5,6 +5,10 @@
 // incognito windows use storage.session (memory only, wiped when the last
 // incognito window closes). Settings are shared.
 
+// Textos da interface (pt-BR/en-US pelo idioma do navegador): define DaQueueI18n.
+importScripts('ui/i18n.js');
+const { t } = self.DaQueueI18n;
+
 const DEFAULT_SETTINGS = { autoAdvance: true, collapsed: false };
 const ID_RE = /^[\w-]{11}$/;
 const YT_ORIGIN = 'https://www.youtube.com';
@@ -107,12 +111,12 @@ async function addVideo(incognito, id, hint, next = false) {
 
 function addResultText(res) {
   switch (res?.status) {
-    case 'added': return `Added to queue (${res.length})`;
-    case 'added-next': return 'Will play next';
-    case 'moved': return 'Moved to play next';
-    case 'already-next': return 'Already playing next';
-    case 'duplicate': return 'Already in queue';
-    default: return 'Could not add video';
+    case 'added': return t('fundo.adicionado', { n: res.length });
+    case 'added-next': return t('fundo.tocaraSeguir');
+    case 'moved': return t('fundo.movido');
+    case 'already-next': return t('fundo.jaSeguinte');
+    case 'duplicate': return t('fundo.duplicado');
+    default: return t('fundo.erroAdicionar');
   }
 }
 
@@ -318,8 +322,8 @@ async function updateBadges() {
   const [normal, priv] = await Promise.all([getQueue(false), getQueue(true)]);
   await chrome.action.setBadgeText({ text: badgeText(normal) });
   const tabs = await chrome.tabs.query({});
-  for (const t of tabs) {
-    if (t.incognito) chrome.action.setBadgeText({ tabId: t.id, text: badgeText(priv) }).catch(() => {});
+  for (const aba of tabs) {
+    if (aba.incognito) chrome.action.setBadgeText({ tabId: aba.id, text: badgeText(priv) }).catch(() => {});
   }
 }
 
@@ -359,7 +363,9 @@ chrome.windows.onRemoved.addListener(async () => {
 // ---- Install: context menus + default settings ----
 // Menus first and independent of settings: a storage error must not leave the
 // extension without its menus until the next update.
-chrome.runtime.onInstalled.addListener(() => {
+// Cria (ou recria) os menus de contexto; chamada na instalação e a cada início do
+// navegador, para refletir uma mudança de idioma.
+function criarMenus() {
   const link = { contexts: ['link'], targetUrlPatterns: ['*://www.youtube.com/watch*', '*://youtu.be/*'] };
   const page = { contexts: ['page'], documentUrlPatterns: ['*://www.youtube.com/watch*'] };
   const logError = () => {
@@ -367,13 +373,18 @@ chrome.runtime.onInstalled.addListener(() => {
   };
   chrome.contextMenus.removeAll(() => {
     logError();
-    chrome.contextMenus.create({ id: 'daq-add-link', title: 'Add to DaQueue', ...link }, logError);
-    chrome.contextMenus.create({ id: 'daq-next-link', title: 'Play next in DaQueue', ...link }, logError);
-    chrome.contextMenus.create({ id: 'daq-add-page', title: 'Add this video to DaQueue', ...page }, logError);
-    chrome.contextMenus.create({ id: 'daq-next-page', title: 'Play this video next in DaQueue', ...page }, logError);
+    chrome.contextMenus.create({ id: 'daq-add-link', title: t('menu.adicionarLink'), ...link }, logError);
+    chrome.contextMenus.create({ id: 'daq-next-link', title: t('menu.tocarSeguinteLink'), ...link }, logError);
+    chrome.contextMenus.create({ id: 'daq-add-page', title: t('menu.adicionarPagina'), ...page }, logError);
+    chrome.contextMenus.create({ id: 'daq-next-page', title: t('menu.tocarSeguintePagina'), ...page }, logError);
   });
+}
+
+chrome.runtime.onInstalled.addListener(() => {
+  criarMenus();
   setSettings({}).catch((err) => console.warn('[DaQueue] settings init', err));
 });
+chrome.runtime.onStartup.addListener(criarMenus);
 
 function notifyTab(tabId, text) {
   if (tabId != null && tabId >= 0) chrome.tabs.sendMessage(tabId, { type: 'toast', text }).catch(() => {});
@@ -389,7 +400,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
     notifyTab(tab?.id, addResultText(res));
   } catch (err) {
     console.warn('[DaQueue]', err);
-    notifyTab(tab?.id, 'Could not add video');
+    notifyTab(tab?.id, t('fundo.erroAdicionar'));
   }
 });
 

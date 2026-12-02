@@ -56,6 +56,7 @@ YouTube's built-in queue disappears when you close the tab and only lives in the
 - **Incognito aware.** If you allow the extension in incognito, incognito windows get their own separate queue. It's kept in memory only and discarded when the last incognito window closes.
 - **Thumbnail-tinted highlights.** Hovering a queued video highlights it in that thumbnail's dominant colour, like YouTube does.
 - **Sponsor and segment skipping** *(new in v2)*. Sponsor reads are skipped automatically, with an **Undo**. Intros, outros, "like and subscribe" reminders and self-promotion get a **Skip** button instead. Coloured marks on the progress bar show where every segment is. Each category can be set to Auto, Button or Off.
+- **English and Portuguese** *(new in v2.1)*. The interface follows your browser's language: Portuguese for any Portuguese variant (Brazil, Portugal…), English for everything else.
 - **Jump ahead** *(new in v2)*. Like YouTube Premium's Jump ahead: a button jumps to the video's highlight, or to the next part most people replay.
 
 ## Installation
@@ -161,7 +162,15 @@ The queue is a plain array in `chrome.storage`. Every open YouTube tab and the p
 
 ## Contributing
 
-Issues and pull requests are welcome. There's no build step, so edit the files and reload the extension to test. When reporting a bug, include your Chrome version and the page where it happened. YouTube sometimes tests different layouts on different accounts.
+Issues and pull requests are welcome. There's no build step, so edit the files and reload the extension to test.
+
+Automated checks need [Node.js](https://nodejs.org) 20 or newer. Run `npm install` once, then `npm run qualidade`. It runs:
+
+- `npm run lint`: ESLint on every file.
+- `npm test`: syntax, `manifest.json`, `_locales` and version checks, plus the translation tests.
+- `npm run test:navegador`: loads the extension in Chromium against simulated YouTube pages, once in English and once in Portuguese. Nothing is sent to the internet.
+
+Every interface text lives in `ui/i18n.js`, in both languages under the same key. The tests fail if a key is missing in either language. When reporting a bug, include your Chrome version and the page where it happened. YouTube sometimes tests different layouts on different accounts.
 
 ## Credits
 
