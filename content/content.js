@@ -26,6 +26,8 @@
       'ytd-rich-item-renderer, ytd-video-renderer, ytd-compact-video-renderer, ytd-grid-video-renderer, ' +
       'ytd-playlist-video-renderer, ytd-playlist-panel-video-renderer, yt-lockup-view-model',
     rendererTitle: '#video-title, h3',
+    // Miniaturas que não são outro vídeo: capítulos e momentos do vídeo atual (painel "Neste vídeo").
+    semBotoes: 'ytd-engagement-panel-section-list-renderer, ytd-macro-markers-list-item-renderer',
     // Botão "Cancelar" da reprodução automática do próprio YouTube, no fim do vídeo.
     autonavCancel: '.ytp-autonav-endscreen-upnext-cancel-button',
   };
@@ -213,8 +215,17 @@
 
   function scanThumbnails() {
     // :not([data-daq]) mantém cada varredura leve: links já decorados não são revisitados.
+    const atual = currentVideoId();
     for (const link of document.querySelectorAll(`${SEL.thumbLink}:not([data-daq])`)) {
       if (!link.querySelector('img')) continue;
+      // Capítulos do vídeo atual não são um vídeo para a fila: nunca recebem botões.
+      if (link.closest(SEL.semBotoes)) {
+        link.dataset.daq = 'ignorado';
+        continue;
+      }
+      // Link para o próprio vídeo em reprodução (ex.: item atual de uma playlist): sem botões
+      // por enquanto; ele é reavaliado depois de uma navegação.
+      if (atual && parseId(link.href) === atual) continue;
       link.dataset.daq = '1';
       link.classList.add('pq-thumb-host');
       // Empilhados como os botões de passagem do mouse do YouTube; os rótulos deslizam ao passar o mouse.

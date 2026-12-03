@@ -212,6 +212,20 @@
     // ---- lista (com chave: os nós são reutilizados, então reordenações não recarregam as miniaturas) ----
 
     const itemNodes = new Map(); // id do vídeo -> <li>
+    const ENTRADA_MS = 1200; // duração do realce de um item recém-adicionado
+    const SAIDA_MS = 260; // duração da animação de saída
+    const CONFIRMAR_MS = 3000; // tempo para confirmar a remoção antes de o botão voltar ao normal
+    const movimentoReduzido = () => {
+      try {
+        return matchMedia('(prefers-reduced-motion: reduce)').matches;
+      } catch {
+        return false;
+      }
+    };
+    // Só anima entradas depois da primeira fila recebida: abrir o popup ou a página não anima tudo.
+    let filasRecebidas = 0;
+    // Itens que estão saindo (animação de saída) ficam fora da numeração, da ordem e do arrasto.
+    const vivos = () => [...listEl.children].filter((n) => !n.classList.contains('pq-saindo'));
 
     function createItem(video) {
       const li = el('li', { class: 'pq-item', title: video.title }, [
@@ -229,20 +243,86 @@
     }
 
     function renderList() {
+      const animar = filasRecebidas > 1 && !movimentoReduzido();
       const nodes = queue.map((video, i) => {
         let li = itemNodes.get(video.id);
-        if (!li) itemNodes.set(video.id, (li = createItem(video)));
+        if (!li) {
+          itemNodes.set(video.id, (li = createItem(video)));
+          if (animar) animarEntrada(li);
+        }
         li.dataset.index = i;
         li.querySelector('.pq-index').textContent = String(i + 1);
         return li;
       });
       const live = new Set(queue.map((v) => v.id));
-      for (const id of itemNodes.keys()) if (!live.has(id)) itemNodes.delete(id);
-      // Move os nós para a ordem correta; o que estiver obsoleto fica no fim e é descartado.
+      // Quem saiu da fila (removido, tocado, limpo, ou mudado em outra aba) sai com animação.
+      for (const [id, li] of itemNodes) {
+        if (live.has(id)) continue;
+        itemNodes.delete(id);
+        animarSaida(li);
+      }
+      // Move os nós vivos para a ordem correta (os que estão saindo são ignorados).
       nodes.forEach((li, i) => {
-        if (listEl.children[i] !== li) listEl.insertBefore(li, listEl.children[i] || null);
+        const atual = vivos()[i];
+        if (atual !== li) listEl.insertBefore(li, atual || null);
       });
-      while (listEl.children.length > nodes.length) listEl.lastElementChild.remove();
+      // Segurança: qualquer nó vivo que sobrou (não deveria haver) é descartado.
+      for (const n of vivos().slice(nodes.length)) n.remove();
+    }
+
+    function animarEntrada(li) {
+      li.classList.add('pq-entrando');
+      setTimeout(() => li.classList.remove('pq-entrando'), ENTRADA_MS);
+    }
+
+    function animarSaida(li) {
+      if (!li.isConnected) return;
+      if (li === confirmando?.li) cancelarConfirmacao();
+      if (movimentoReduzido()) {
+        li.remove();
+        return;
+      }
+      // Fixa a altura atual para a transição até zero.
+      li.style.maxHeight = `${li.offsetHeight}px`;
+      li.classList.add('pq-saindo');
+      li.setAttribute('aria-hidden', 'true');
+      void li.offsetHeight;
+      li.classList.add('pq-saindo-ativo');
+      setTimeout(() => li.remove(), SAIDA_MS + 40);
+    }
+
+    // ---- confirmação de remoção: o ✕ vira "Remover?"; o segundo clique confirma ----
+    let confirmando = null; // { li, botao, timer }
+
+    function pedirConfirmacao(li, botao) {
+      cancelarConfirmacao();
+      botao.classList.add('pq-confirmando');
+      botao.replaceChildren(el('span', { text: t('fila.confirmarRemover') }));
+      botao.setAttribute('aria-label', t('fila.confirmarRemoverDica'));
+      botao.title = t('fila.confirmarRemoverDica');
+      li.classList.add('pq-confirmando-item');
+      confirmando = { li, botao, timer: setTimeout(cancelarConfirmacao, CONFIRMAR_MS) };
+    }
+
+    function cancelarConfirmacao() {
+      if (!confirmando) return;
+      const { li, botao, timer } = confirmando;
+      confirmando = null;
+      clearTimeout(timer);
+      botao.classList.remove('pq-confirmando');
+      botao.replaceChildren(icon('close'));
+      botao.setAttribute('aria-label', t('fila.remover'));
+      botao.title = t('fila.remover');
+      li.classList.remove('pq-confirmando-item');
+    }
+
+    async function confirmarRemocao(li) {
+      const id = li.dataset.id;
+      cancelarConfirmacao();
+      li.classList.add('pq-removendo'); // retorno visual imediato; a saída vem com a atualização da fila
+      const resposta = await send({ type: 'remove', id });
+      // Falhou (extensão recarregada, por exemplo)? O item continua na fila: desfaz o estado visual.
+      if (resposta === undefined && li.isConnected && itemNodes.get(id) === li) li.classList.remove('pq-removendo');
     }
 
     // ---- arrastar para reordenar (pointer events, com animação) ----
@@ -291,7 +371,8 @@
     }
 
     function startDrag() {
-      const items = [...listEl.children];
+      cancelarConfirmacao();
+      const items = vivos();
       Object.assign(drag, {
         active: true,
         items,
@@ -428,10 +509,28 @@
     listEl.addEventListener('click', (e) => {
       if (suppressClick) return;
       const li = e.target.closest('.pq-item');
-      if (!li) return;
-      if (e.target.closest('.pq-remove')) send({ type: 'remove', id: li.dataset.id });
-      else onPlayItem(li.dataset.id);
+      if (!li || li.classList.contains('pq-saindo') || li.classList.contains('pq-removendo')) return;
+      const botao = e.target.closest('.pq-remove');
+      if (botao) {
+        if (confirmando?.botao === botao) confirmarRemocao(li);
+        else pedirConfirmacao(li, botao);
+        return;
+      }
+      // Com uma confirmação aberta, o primeiro clique fora dela só a cancela (não toca nada).
+      if (confirmando) {
+        cancelarConfirmacao();
+        return;
+      }
+      onPlayItem(li.dataset.id);
     });
+    // Clique fora da lista cancela uma confirmação aberta (dentro dela, o handler de clique decide).
+    document.addEventListener(
+      'pointerdown',
+      (e) => {
+        if (confirmando && !listEl.contains(e.target)) cancelarConfirmacao();
+      },
+      true
+    );
     listEl.addEventListener('pointerdown', onPointerDown);
     listEl.addEventListener('pointermove', onPointerMove);
     listEl.addEventListener('pointerup', (e) => drag && e.pointerId === drag.pointerId && endDrag(false));
@@ -446,6 +545,9 @@
         if (e.key === 'Escape' && drag?.active && !drag.settling) {
           e.stopPropagation();
           endDrag(true);
+        } else if (e.key === 'Escape' && confirmando) {
+          e.stopPropagation();
+          cancelarConfirmacao();
         }
       },
       true
@@ -560,7 +662,10 @@
     return {
       el: root,
       setState(state) {
-        if (state.queue) queue = [...state.queue];
+        if (state.queue) {
+          queue = [...state.queue];
+          filasRecebidas++;
+        }
         if (state.settings) settings = { ...state.settings };
         render();
       },

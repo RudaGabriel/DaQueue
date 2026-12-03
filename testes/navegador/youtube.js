@@ -52,6 +52,10 @@ function pagina(id, modo) {
 <div id="secondary-inner" style="width:400px"></div>
 <ytd-watch-metadata><h1>Vídeo ${id}</h1></ytd-watch-metadata></ytd-watch-flexy>
 <a id="link-usuario" href="/watch?v=${ESCOLHA_USUARIO}">Vídeo escolhido pelo usuário</a>
+<ytd-engagement-panel-section-list-renderer><ytd-macro-markers-list-item-renderer>
+<a id="capitulo" href="/watch?v=${id}&t=48s"><img src="data:," alt="">Capítulo 1</a></ytd-macro-markers-list-item-renderer>
+</ytd-engagement-panel-section-list-renderer>
+<ytd-rich-item-renderer><a id="miniatura-outra" href="/watch?v=OUTROVIDEO1"><img src="data:," alt="">Outro vídeo</a></ytd-rich-item-renderer>
 </ytd-app>
 <script>
 (function () {
@@ -317,6 +321,57 @@ async function esperar(fn, ms = 6000, passo = 100) {
     await limparSeeks();
     const coexiste = await esperar(async () => (await estado()).seeks.some((s) => s >= 14.9), 5000);
     conferir('"Pular com o ProQueue mesmo assim" volta a pular', coexiste, (await estado()).seeks);
+
+    // ===== 8. Botões só em miniaturas de outros vídeos (não nos capítulos do vídeo atual) =====
+    await abrir(V_INICIO);
+    await esperar(() => yt.evaluate(() => !!document.querySelector('#miniatura-outra .pq-thumb-actions')), 4000);
+    const miniaturas = await yt.evaluate(() => ({
+      outra: !!document.querySelector('#miniatura-outra .pq-thumb-actions'),
+      capitulo: !!document.querySelector('#capitulo .pq-thumb-actions'),
+    }));
+    conferir('miniatura de outro vídeo tem os botões de fila', miniaturas.outra);
+    conferir('capítulo do vídeo atual NÃO tem botões de fila', !miniaturas.capitulo);
+
+    // ===== 9. Remover da fila: confirmação, cancelamento e animação (popup e painel) =====
+    // `reabrir` recarrega a página com a fila já cheia (para conferir que a abertura não anima).
+    async function testarRemocao(aba, raizBase, nome, reabrir) {
+      const raiz = `${raizBase} .pq-list`;
+      await encher();
+      await reabrir();
+      await pausa(800);
+      const remover = (i) => `${raiz} .pq-item:not(.pq-saindo):nth-child(${i}) .pq-remove`;
+      const lerLista = () =>
+        aba.evaluate((r) => [...document.querySelectorAll(`${r} .pq-item:not(.pq-saindo)`)].map((li) => li.dataset.id + ':' + li.querySelector('.pq-index').textContent), raiz);
+      conferir(`${nome}: ao abrir, os itens não são animados`, (await aba.evaluate((r) => document.querySelectorAll(`${r} .pq-entrando`).length, raiz)) === 0);
+      await aba.hover(`${raiz} .pq-item:nth-child(1)`);
+      await aba.click(remover(1));
+      const pedindo = await aba.evaluate((r) => document.querySelector(`${r} .pq-remove.pq-confirmando`)?.textContent || '', raiz);
+      conferir(`${nome}: o primeiro clique no ✕ pede confirmação ("Remover?")`, pedindo === t('fila.confirmarRemover') && (await fila()).length === 3, pedindo);
+      await pausa(3400);
+      conferir(`${nome}: a confirmação expira sozinha sem remover`, (await aba.evaluate((r) => !document.querySelector(`${r} .pq-confirmando`), raiz)) && (await fila()).length === 3);
+      await aba.click(remover(1));
+      await aba.keyboard.press('Escape');
+      conferir(`${nome}: Esc cancela a confirmação`, (await aba.evaluate((r) => !document.querySelector(`${r} .pq-confirmando`), raiz)) && (await fila()).length === 3);
+      await aba.click(remover(2));
+      await aba.click(`${raiz} .pq-item:nth-child(1) .pq-meta`);
+      await pausa(500);
+      conferir(`${nome}: clicar em outro item só cancela (não toca nem remove)`, (await fila()).length === 3 && (await aba.evaluate((r) => !document.querySelector(`${r} .pq-confirmando`), raiz)), (await fila()).join(','));
+      await aba.click(remover(2));
+      await aba.click(remover(2));
+      const animou = await esperar(() => aba.evaluate((r) => !!document.querySelector(`${r} .pq-item.pq-saindo`), raiz), 1500, 20);
+      conferir(`${nome}: o segundo clique remove com animação de saída`, animou);
+      await pausa(600);
+      conferir(`${nome}: o item sai da fila e da tela`, (await fila()).join(',') === [FILA[0], FILA[2]].join(',') && (await aba.evaluate((r) => document.querySelectorAll(`${r} .pq-item`).length, raiz)) === 2, (await fila()).join(','));
+      conferir(`${nome}: a numeração é refeita`, (await lerLista()).join(',') === `${FILA[0]}:1,${FILA[2]}:2`, (await lerLista()).join(','));
+      await msg({ type: 'add', id: FILA[1], hint: { title: 'De volta' } });
+      const entrou = await esperar(() => aba.evaluate(([r, id]) => !!document.querySelector(`${r} .pq-item[data-id="${id}"]`)?.classList.contains('pq-entrando'), [raiz, FILA[1]]), 2000, 20);
+      conferir(`${nome}: o item adicionado entra com animação`, entrou);
+    }
+    await testarRemocao(ext, '.pq-popup', 'popup', async () => {
+      await ext.reload();
+      await ext.click('.pq-tab[data-tab="queue"]');
+    });
+    await testarRemocao(yt, '#proqueue-panel', 'painel do YouTube', () => abrir(V_INICIO));
 
     conferir('nenhum erro de JavaScript', errosJs.length === 0, errosJs.join(' | '));
   } finally {

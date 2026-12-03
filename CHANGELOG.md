@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.5.0
+
+### Adicionado
+- **Confirmação ao remover um vídeo da fila:** o primeiro clique no ✕ o transforma em **Remover?** (vermelho); o segundo clique confirma. A confirmação se cancela sozinha em 3 segundos, com Esc, ou com um clique em outro lugar (que, nesse caso, não toca nenhum vídeo). Vale no popup e no painel do YouTube.
+- **Animações na fila:** o vídeo removido desliza e some, e os de baixo sobem suavemente (também quando ele sai da fila por ter sido tocado, pela limpeza da fila ou por uma mudança em outra guia); o vídeo adicionado entra com um realce breve. Abrir o popup ou a página não anima a lista. Respeita a preferência do sistema por movimento reduzido.
+
+### Corrigido
+- Os botões **Adicionar à fila** e **Tocar a seguir** não aparecem mais nas miniaturas dos capítulos do painel "Neste vídeo" (eram o próprio vídeo atual, num minuto específico), nem no link do próprio vídeo em reprodução.
+
 ## 2.4.0
 
 ### Corrigido
