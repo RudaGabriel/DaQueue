@@ -30,6 +30,7 @@
   };
   const STALE_TOLERANCE = 3; // s — segmentos enviados para um corte diferente do vídeo são ignorados
   const END_GUARD = 0.25; // s — não disparar novamente logo no fim de um trecho
+  const GAP_MERGE = 1.0; // s — trechos que se sobrepõem ou ficam a até 1 s um do outro formam um bloco único
   const NOTICE_MS = 6000;
   const JUMP_MIN_AHEAD = 10; // s — os alvos do Jump ahead devem estar pelo menos esta distância à frente
   const SEEK_WINDOW_MS = 1500; // por quanto tempo uma busca que emitimos ainda pode estar "em andamento"
@@ -50,7 +51,7 @@
   const allowed = new Set(); // UUIDs dos trechos que o usuário escolheu assistir
   let ourSeek = null; // { target, until } — uma busca emitida por nós, aguardando o seu `seeking`
   let pendingSkip = null; // { target, until } — um pulo cuja busca ainda não foi concluída
-  let skipChain = []; // trechos pulados automaticamente em sequência (o que um Desfazer reverte)
+  let skipChain = []; // pulos seguidos ({ segs, economia }); um Desfazer reverte todos
 
   const player = () => document.querySelector(SEL.player);
   const video = () => player()?.querySelector('video');
@@ -59,7 +60,11 @@
   function sponsorBlockInstalled() {
     if (sponsorBlockSeen) return true;
     try {
-      if (document.querySelector(SEL.sponsorBlock)) sponsorBlockSeen = true;
+      if (document.querySelector(SEL.sponsorBlock)) {
+        sponsorBlockSeen = true;
+        // O popup mostra um aviso com a opção "Pular com o ProQueue mesmo assim".
+        chrome.storage.local.set({ sponsorBlockVistoEm: Date.now() }).catch(() => {});
+      }
     } catch {
       /* ignore */
     }
@@ -90,8 +95,11 @@
     }
   }
 
+  // Com a extensão SponsorBlock presente, só pulamos se o usuário pediu ("Pular mesmo assim").
+  const cederAoSponsorBlock = () => !cfg.coexist && sponsorBlockInstalled();
+
   function mode(seg) {
-    if (!cfg.enabled || sponsorBlockInstalled()) return 'off';
+    if (!cfg.enabled || cederAoSponsorBlock()) return 'off';
     return cfg.categories[seg.category] || 'off';
   }
 
@@ -157,11 +165,37 @@
     noticeEl.style.bottom = lift(SEL.obstaclesLeft);
   }
 
-  function showSkip(seg) {
-    if (!skipBtn || seg === shownSkip) return;
-    shownSkip = seg;
-    skipBtn.hidden = !seg;
-    if (seg) skipBtn.replaceChildren(el('span', { text: t('skip.pular', { categoria: labelOf(seg).toLowerCase() }) }), icon('next'));
+  // Lista legível no idioma da interface ("introdução e autopromoção" / "intro and self-promotion").
+  const listaFormatada = (() => {
+    try {
+      return new Intl.ListFormat(window.ProQueueI18n.idioma, { style: 'long', type: 'conjunction' });
+    } catch {
+      return { format: (itens) => itens.join(', ') };
+    }
+  })();
+  const chaveBloco = (bloco) => (bloco ? bloco.segs.map((s) => s.uuid).join('|') : '');
+
+  // Um único botão por vez: diz exatamente o que será pulado (todos os tipos do bloco) e
+  // mostra a cor de cada um.
+  function showSkip(bloco) {
+    if (!skipBtn) return;
+    const chave = chaveBloco(bloco);
+    if (chave === chaveBloco(shownSkip)) return;
+    shownSkip = bloco;
+    skipBtn.hidden = !bloco;
+    if (!bloco) return;
+    const rotulos = [...new Set(bloco.segs.map((s) => labelOf(s).toLowerCase()))];
+    const cores = [...new Set(bloco.segs.map((s) => SK.category(s.category)?.color || '#888'))];
+    const pontos = el('span', { class: 'pq-skip-cores', 'aria-hidden': 'true' }, cores.map((cor) => {
+      const ponto = el('span', { class: 'pq-skip-cor' });
+      ponto.style.background = cor;
+      return ponto;
+    }));
+    const texto = rotulos.length > 1
+      ? t('skip.pularVarios', { categorias: listaFormatada.format(rotulos) })
+      : t('skip.pular', { categoria: rotulos[0] });
+    skipBtn.dataset.categorias = bloco.segs.map((s) => s.category).join(' ');
+    skipBtn.replaceChildren(pontos, el('span', { text: texto }), icon('next'));
   }
 
   function showJump(target) {
@@ -225,12 +259,13 @@
     // que também cubra o ponto para onde estamos voltando (trechos sobrepostos).
     const chain = skipChain.slice();
     if (!chain.length) return;
-    const target = chain[0].seg.start;
-    for (const item of chain) allowed.add(item.seg.uuid);
+    const todos = chain.flatMap((item) => item.segs);
+    const target = Math.min(...todos.map((s) => s.start));
+    for (const s of todos) allowed.add(s.uuid);
     for (const s of skippable()) if (s.start <= target && target < s.end) allowed.add(s.uuid);
     const devolvido = chain.reduce((soma, item) => soma + item.economia, 0);
     economizadoNoVideo = Math.max(0, economizadoNoVideo - devolvido);
-    registrarEconomia(-devolvido, -chain.length);
+    registrarEconomia(-devolvido, -todos.length);
     hideNotice();
     seek(target);
   }
@@ -238,13 +273,14 @@
   function showNotice() {
     if (!noticeEl || !skipChain.length) return;
     const chain = skipChain;
+    const todos = chain.flatMap((item) => item.segs);
     const economia = chain.reduce((soma, item) => soma + item.economia, 0);
-    const cores = [...new Set(chain.map((item) => SK.category(item.seg.category)?.color || '#888'))];
-    const rotulos = [...new Set(chain.map((item) => labelOf(item.seg)))];
+    const cores = [...new Set(todos.map((s) => SK.category(s.category)?.color || '#888'))];
+    const rotulos = [...new Set(todos.map((s) => labelOf(s)))];
 
     const marcador = el('span', { class: 'pq-aviso-cor', 'aria-hidden': 'true' });
     marcador.style.background = cores.length > 1 ? `linear-gradient(180deg, ${cores.join(', ')})` : cores[0];
-    const titulo = chain.length > 1 ? t('skip.cartaoVarios', { n: chain.length }) : t('skip.cartaoTitulo');
+    const titulo = todos.length > 1 ? t('skip.cartaoVarios', { n: todos.length }) : t('skip.cartaoTitulo');
     const detalhes = [t('skip.economizados', { tempo: duracao(economia) })];
     if (economizadoNoVideo > economia + 0.5) detalhes.push(t('skip.noVideo', { tempo: duracao(economizadoNoVideo) }));
 
@@ -283,21 +319,44 @@
     window.postMessage({ source: 'proqueue', type: 'seek', time }, location.origin);
   }
 
-  function skip(seg) {
+  // Bloco a partir do instante atual: os trechos (nos modos pedidos) que contêm `agora`, mais
+  // todos os que se sobrepõem ou começam até GAP_MERGE depois do fim acumulado. Pular o bloco
+  // de uma vez evita cair dentro do trecho seguinte e precisar de um segundo pulo.
+  function blocoEm(agora, modos) {
+    const candidatos = skippable().filter((s) => !allowed.has(s.uuid) && modos.includes(mode(s)));
+    const atuais = candidatos.filter((s) => agora >= s.start && agora < s.end - END_GUARD);
+    if (!atuais.length) return null;
+    const membros = new Set(atuais);
+    let fim = Math.max(...atuais.map((s) => s.end));
+    for (let cresceu = true; cresceu; ) {
+      cresceu = false;
+      for (const s of candidatos) {
+        if (membros.has(s) || s.start > fim + GAP_MERGE || s.end <= fim) continue;
+        membros.add(s);
+        fim = s.end;
+        cresceu = true;
+      }
+    }
+    return { segs: [...membros].sort((a, b) => a.start - b.start), fim };
+  }
+
+  function skip(bloco) {
     const v = video();
-    if (!v) return;
+    if (!v || !bloco?.segs?.length) return;
     // Pular um trecho de encerramento (outro) diretamente até o fim deixa o avanço automático do ProQueue assumir.
-    const target = isFinite(v.duration) ? Math.min(seg.end, v.duration) : seg.end;
+    const target = isFinite(v.duration) ? Math.min(bloco.fim, v.duration) : bloco.fim;
     // Economia real: do ponto atual até o destino (entrar no meio do trecho conta só o que faltava).
     const economia = Math.max(0, target - v.currentTime);
     seek(target);
     // Até a busca ser concluída, o timeupdate ainda informa um tempo dentro do trecho: não pular duas vezes.
     pendingSkip = { target, until: performance.now() + SEEK_WINDOW_MS };
     if (!(noticeEl && !noticeEl.hidden)) skipChain = [];
-    if (!skipChain.some((item) => item.seg === seg)) {
-      skipChain.push({ seg, economia });
+    const jaContados = new Set(skipChain.flatMap((item) => item.segs.map((s) => s.uuid)));
+    const novos = bloco.segs.filter((s) => !jaContados.has(s.uuid));
+    if (novos.length) {
+      skipChain.push({ segs: novos, economia });
       economizadoNoVideo += economia;
-      registrarEconomia(economia, 1);
+      registrarEconomia(economia, novos.length);
     }
     showSkip(null);
     showNotice();
@@ -323,7 +382,7 @@
 
   function tick() {
     if (currentId() !== videoId) load();
-    if (sponsorBlockInstalled()) {
+    if (cederAoSponsorBlock()) {
       // A extensão SponsorBlock apareceu (talvez depois de nós): ela cuida dos pulos e das
       // marcas. O botão "Jump ahead" continua, como diz o README. mode() já devolve 'off'.
       if (markersEl || markersPending) dropMarkers();
@@ -347,18 +406,17 @@
       if (performance.now() > pendingSkip.until || agora >= pendingSkip.target - PENDING_MARGIN) pendingSkip = null;
       else return; // nosso pulo ainda está em busca
     }
-    let offer = null;
-    for (const s of skippable()) {
-      if (agora < s.start || agora >= s.end - END_GUARD || allowed.has(s.uuid)) continue;
-      const m = mode(s);
-      if (m === 'auto') {
-        skip(s);
-        return;
-      }
-      if (m === 'button' && !offer) offer = s;
+    // Automático: pula o bloco de trechos automáticos de uma vez.
+    const automatico = blocoEm(agora, ['auto']);
+    if (automatico) {
+      skip(automatico);
+      return;
     }
-    showSkip(offer);
-    showJump(cfg.jumpAhead ? jumpTarget(agora) : null);
+    // Botão: oferece um único botão para o bloco inteiro (inclui trechos automáticos que o
+    // continuem). Enquanto ele aparece, o "Avançar" fica oculto: uma ação por vez.
+    const oferta = blocoEm(agora, ['button', 'auto']);
+    showSkip(oferta);
+    showJump(cfg.jumpAhead && !oferta ? jumpTarget(agora) : null);
   }
 
   // ---------- marcas na barra de progresso ----------
@@ -374,7 +432,7 @@
   function renderMarkers() {
     dropMarkers();
     lastRenderAt = performance.now();
-    if (sponsorBlockInstalled()) return;
+    if (cederAoSponsorBlock()) return;
     if (isAd()) {
       markersPending = true; // a duração e a barra do anúncio não nos cabem marcar; redesenhar quando ele terminar
       return;

@@ -58,7 +58,19 @@ body {
   color: var(--pq-text-2);
   font: 500 14px/1 "Roboto", "Arial", sans-serif;
   cursor: pointer;
-  transition: color 0.2s;
+  transition: color 0.2s, background-color 0.15s;
+}
+
+.pq-tab {
+  border-radius: 8px 8px 0 0;
+}
+
+.pq-tab:hover {
+  background: var(--pq-chip);
+}
+
+.pq-tab:active {
+  background: var(--pq-chip-hover);
 }
 
 .pq-tab:hover,
@@ -151,7 +163,6 @@ body {
   flex: 0 1 auto;
   min-height: 0;
   overflow-y: auto;
-  scrollbar-width: thin;
 }
 
 /* Enquanto a troca de aba é animada, a altura fica brevemente pequena demais para o painel que entra:
@@ -240,10 +251,20 @@ body {
   color: var(--pq-text-2);
   font: 500 11.5px/1 "Roboto", "Arial", sans-serif;
   cursor: pointer;
+  transition: background-color 0.15s, color 0.15s, box-shadow 0.15s, transform 0.15s;
 }
 
 .pq-seg-ctl button:hover {
   color: var(--pq-text);
+}
+
+.pq-seg-ctl button:active {
+  transform: scale(0.96);
+}
+
+.pq-seg-ctl button:focus-visible {
+  outline: 2px solid var(--pq-accent);
+  outline-offset: 1px;
 }
 
 .pq-seg-ctl button[aria-pressed="true"] {
@@ -261,4 +282,145 @@ body {
 
 .pq-credit a {
   color: var(--pq-accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pq-pill,
+  .pq-icon-btn,
+  .pq-tab,
+  .pq-seg-ctl button,
+  .pq-switch,
+  .pq-switch::after {
+    transition: none;
+  }
+
+  .pq-pill:active,
+  .pq-icon-btn:active,
+  .pq-seg-ctl button:active {
+    transform: none;
+  }
+}
+
+/* ---------- Modo guia (html.pq-em-aba): o conteúdo vira um cartão centralizado ----------
+   Só vale quando o popup abre numa guia inteira; no balão da barra de ferramentas nada muda. */
+
+html.pq-em-aba {
+  --pq-scroll: rgba(0, 0, 0, 0.22);
+  --pq-scroll-hover: rgba(0, 0, 0, 0.42);
+  min-height: 100%;
+  /* overflow explícito no html: sem isso o overflow do body vai para a janela e o cartão não recorta os cantos */
+  overflow: auto;
+  background:
+    radial-gradient(900px 520px at 50% -140px, rgba(255, 46, 77, 0.13), transparent 70%),
+    radial-gradient(700px 480px at 100% 100%, rgba(255, 46, 77, 0.06), transparent 70%),
+    #f3f3f5;
+  background-attachment: fixed;
+}
+
+html[dark].pq-em-aba {
+  --pq-scroll: rgba(255, 255, 255, 0.2);
+  --pq-scroll-hover: rgba(255, 255, 255, 0.4);
+  background:
+    radial-gradient(900px 520px at 50% -140px, rgba(255, 46, 77, 0.2), transparent 70%),
+    radial-gradient(700px 480px at 100% 100%, rgba(255, 46, 77, 0.08), transparent 70%),
+    #0a0a0b;
+  background-attachment: fixed;
+}
+
+/* Cabeçalho de marca acima do cartão, só com CSS */
+html.pq-em-aba::before {
+  content: "ProQueue";
+  display: block;
+  padding-top: 40px;
+  text-align: center;
+  font: 700 22px/28px "Roboto", "Arial", sans-serif;
+  letter-spacing: 0.02em;
+  background: linear-gradient(90deg, #ff2e4d, #ff6b81 60%, #ff2e4d);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
+
+html.pq-em-aba body {
+  width: min(460px, calc(100% - 32px));
+  box-sizing: border-box;
+  margin: 16px auto 40px;
+  max-height: max(360px, calc(100vh - 124px));
+  border: 1px solid var(--pq-border);
+  border-radius: 16px;
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.06),
+    0 12px 40px rgba(0, 0, 0, 0.12);
+  animation: pq-cartao-entra 0.35s cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+html[dark].pq-em-aba body {
+  --pq-bg: #151517;
+  background: #151517;
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.4),
+    0 16px 48px rgba(0, 0, 0, 0.55);
+}
+
+/* Há espaço vertical: a lista da fila usa a altura disponível do cartão */
+html.pq-em-aba .pq-popup .pq-list {
+  max-height: none;
+}
+
+/* O aviso aparece centralizado na parte de baixo do cartão */
+html.pq-em-aba .pq-toast {
+  left: 0;
+  right: 0;
+  width: fit-content;
+  max-width: min(440px, calc(100% - 32px));
+  margin: 0 auto;
+}
+
+@keyframes pq-cartao-entra {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.pq-em-aba body {
+    animation: none;
+  }
+}
+
+/* A rolagem da própria página (janela muito baixa) segue o mesmo estilo */
+html.pq-em-aba::-webkit-scrollbar {
+  width: 10px;
+  background: transparent;
+}
+
+html.pq-em-aba::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+html.pq-em-aba::-webkit-scrollbar-thumb {
+  background: var(--pq-scroll);
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background-clip: padding-box;
+}
+
+html.pq-em-aba::-webkit-scrollbar-thumb:hover {
+  background: var(--pq-scroll-hover);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  html.pq-em-aba {
+    scrollbar-width: thin;
+    scrollbar-color: var(--pq-scroll-hover) transparent;
+  }
 }

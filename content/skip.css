@@ -218,3 +218,17 @@
   margin-left: -2px;
   opacity: 1;
 }
+
+/* Botão Pular: pontos com a cor de cada tipo de trecho do bloco */
+.pq-skip-cores {
+  display: inline-flex;
+  gap: 3px;
+  margin-right: 2px;
+}
+
+.pq-skip-cor {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.85);
+}

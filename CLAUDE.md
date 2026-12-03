@@ -19,8 +19,12 @@ Antes de entregar qualquer tarefa:
      simuladas, em inglês e em português (`testes/navegador/e2e.js`), e testa o pulo de
      trechos e a aba Pular do popup com um vídeo que toca de verdade
      (`testes/navegador/pular.js`), e as opções da fila, a lista "A seguir" retrátil e a
-     contagem antes de avançar (`testes/navegador/opcoes.js`). Mudou um desses recursos?
-     Acrescente o cenário no teste correspondente.
+     contagem antes de avançar (`testes/navegador/opcoes.js`), e uma simulação fiel do
+     YouTube (`testes/navegador/youtube.js`: roteador SPA, API do player, reprodução
+     automática do YouTube cancelável e hostil, trechos sobrepostos, clique do usuário,
+     extensão SponsorBlock presente). Mudou um desses recursos? Acrescente o cenário no
+     teste correspondente. O YouTube real bloqueia acessos automatizados a partir de
+     servidores, então a simulação é a referência para o comportamento do site.
 2. Releia o que mudou e compare, ponto por ponto, com o pedido original.
 3. Se algo falhar, corrija a causa (não apenas o sintoma) e verifique novamente.
 4. Só entregue quando tudo passar, com um resumo do que foi conferido e do que ficou
