@@ -96,7 +96,7 @@ Os nomes dos botões abaixo aparecem em português quando o navegador está em p
 | Reproduzir um vídeo específico da fila | Clique nele no painel ou no popup |
 | Passar para o próximo vídeo da fila | Botão **Tocar próximo**, o ⏭ do player, `Shift+N`, a tecla de mídia "próxima" ou `Alt+Shift+N` em qualquer guia |
 | Reordenar | Arraste um cartão para cima ou para baixo. Pressione `Esc` para cancelar o arrasto. |
-| Remover um vídeo | Passe o mouse sobre ele → ✕ |
+| Remover um vídeo | Passe o mouse sobre ele → ✕ e confirme em **Remover?** (o pedido se cancela sozinho em 3 s, com Esc ou com um clique em outro lugar) |
 | Limpar tudo | **Limpar** e, depois, **Limpar tudo?** para confirmar |
 | Pular um patrocínio ou trecho | Os patrocínios são pulados automaticamente (clique em **Desfazer** para assisti-lo). Para os demais trechos, clique no botão **Pular …** que aparece no player. |
 | Assistir a um trecho mesmo assim | Vá você mesmo até ele na barra de progresso: o ProQueue não pula um trecho que você escolheu assistir |

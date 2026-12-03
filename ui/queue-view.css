@@ -781,3 +781,91 @@ html[dark] .pq-scope {
     scrollbar-color: var(--pq-scroll-hover) transparent;
   }
 }
+
+/* ---------- Confirmação de remoção: o ✕ vira "Remover?" ---------- */
+
+.pq-remove.pq-confirmando {
+  opacity: 1;
+  width: auto;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 14px;
+  background: #cc0000;
+  color: #fff;
+  font: 500 12px/1 "Roboto", "Arial", sans-serif;
+  white-space: nowrap;
+  animation: pq-confirmar-entrada 0.16s cubic-bezier(0.2, 0, 0, 1);
+}
+
+.pq-remove.pq-confirmando:hover {
+  background: #e00000;
+}
+
+@keyframes pq-confirmar-entrada {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+}
+
+.pq-item.pq-confirmando-item {
+  background: rgba(204, 0, 0, 0.1);
+}
+
+.pq-item.pq-removendo {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+/* ---------- Entrada de um item recém-adicionado ---------- */
+
+.pq-item.pq-entrando {
+  animation:
+    pq-item-entrada 0.34s cubic-bezier(0.2, 0, 0, 1) both,
+    pq-item-realce 1.2s ease-out;
+}
+
+@keyframes pq-item-entrada {
+  from {
+    opacity: 0;
+    transform: translateX(-14px) scale(0.98);
+  }
+}
+
+@keyframes pq-item-realce {
+  from {
+    background-color: rgba(62, 166, 255, 0.22);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+
+/* ---------- Saída de um item (removido, tocado ou limpo) ---------- */
+
+.pq-item.pq-saindo {
+  box-sizing: border-box;
+  overflow: hidden;
+  pointer-events: none;
+  transition:
+    max-height 0.26s cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 0.2s ease-out,
+    transform 0.26s cubic-bezier(0.4, 0, 0.2, 1),
+    padding 0.26s cubic-bezier(0.4, 0, 0.2, 1),
+    margin 0.26s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.pq-item.pq-saindo.pq-saindo-ativo {
+  max-height: 0 !important;
+  opacity: 0;
+  transform: translateX(28px);
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pq-item.pq-entrando,
+  .pq-remove.pq-confirmando {
+    animation: none;
+  }
+}
