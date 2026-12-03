@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.4.0
+
+### Corrigido
+- **O próximo da fila agora toca mesmo quando a reprodução automática do YouTube é mais rápida.** Antes, se o YouTube navegasse para a escolha dele logo no fim do vídeo, o ProQueue desistia e o vídeo da fila não tocava. Agora, se o vídeo terminou e houve uma navegação sem clique nem tecla sua, o ProQueue toca o próximo da fila; a reprodução automática do YouTube também é cancelada no avanço imediato. Se a navegação do ProQueue for substituída por outra sem a sua interação, ele insiste no vídeo da fila (até 2 vezes, e depois recarrega a página).
+- **Um único botão Pular, que diz exatamente o que será pulado.** Trechos que se sobrepõem ou ficam a até 1 segundo um do outro formam um bloco: o botão mostra todos os tipos ("Pular lembrete de interação e autopromoção"), com a cor de cada um, e um clique pula o bloco inteiro. Antes, aparecia só o primeiro tipo e era preciso clicar de novo ao cair dentro do trecho seguinte. Patrocínios encostados também são pulados de uma vez.
+- Enquanto o botão **Pular** aparece, o **Avançar** fica oculto, para nunca haver dois botões disputando o mesmo lugar.
+
+### Adicionado
+- **Aviso da extensão SponsorBlock** na aba **Pular**: quando ela é detectada no YouTube, o ProQueue explica que deixou os pulos com ela e oferece **Pular com o ProQueue mesmo assim**.
+- Popup aberto numa guia (por exemplo, ao importar a fila): conteúdo centralizado num cartão, com o nome do ProQueue acima e fundo com brilho discreto.
+- Barras de rolagem finas e arredondadas no popup e no painel, acompanhando o tema.
+- Transições e estados de foco uniformes em botões, abas, chaves e itens da lista.
+
+### Alterado
+- Na aba **Pular**, o tempo economizado aparece como uma etiqueta integrada ao cabeçalho.
+
 ## 2.3.0
 
 ### Adicionado

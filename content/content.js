@@ -109,7 +109,56 @@
   const NAV_FALLBACK_MS = 3000;
   let fallbackTimer = null;
 
+  // Garantia contra a reprodução automática do YouTube: se, logo depois do nosso pedido, outra
+  // navegação terminar num vídeo diferente SEM que o usuário tenha clicado ou teclado, insistimos
+  // no vídeo da fila (ele já saiu da fila; sem isso, seria perdido). Se o usuário interagiu,
+  // a escolha dele prevalece.
+  const NAV_GARANTIA_MS = 10000;
+  const NAV_MAX_INSISTENCIAS = 2;
+  let navPendente = null; // { id, ate, interagiu, insistencias }
+
+  for (const tipo of ['pointerdown', 'keydown']) {
+    window.addEventListener(
+      tipo,
+      (e) => {
+        if (navPendente && e.isTrusted) navPendente.interagiu = true;
+      },
+      true
+    );
+  }
+
+  function conferirNavegacao() {
+    if (!navPendente) return;
+    const pendente = navPendente;
+    const atual = currentVideoId();
+    if (atual === pendente.id || pendente.interagiu || Date.now() > pendente.ate) {
+      navPendente = null;
+      return;
+    }
+    if (pendente.insistencias >= NAV_MAX_INSISTENCIAS) {
+      navPendente = null;
+      location.assign(`/watch?v=${pendente.id}`); // último recurso: carregamento normal da página
+      return;
+    }
+    pendente.insistencias += 1;
+    cancelarAutoplayDoYouTube();
+    navegarPara(pendente.id);
+  }
+
+  function cancelarAutoplayDoYouTube() {
+    try {
+      document.querySelector(SEL.autonavCancel)?.click();
+    } catch {
+      /* botão ausente ou diferente nesta versão do YouTube */
+    }
+  }
+
   function navigate(id) {
+    navPendente = { id, ate: Date.now() + NAV_GARANTIA_MS, interagiu: false, insistencias: 0 };
+    navegarPara(id);
+  }
+
+  function navegarPara(id) {
     clearTimeout(fallbackTimer);
     const startHref = location.href;
     window.postMessage({ source: 'proqueue', type: 'navigate', videoId: id }, location.origin);
@@ -274,14 +323,49 @@
     return video.ended || d - video.currentTime <= END_NEAR;
   }
 
+  // Última interação real do usuário (clique ou tecla). Serve para distinguir uma navegação
+  // feita por ele de uma feita pela reprodução automática do YouTube.
+  let ultimaInteracao = 0;
+  for (const tipo of ['pointerdown', 'keydown']) {
+    window.addEventListener(
+      tipo,
+      (e) => {
+        if (e.isTrusted) ultimaInteracao = Date.now();
+      },
+      true
+    );
+  }
+
+  // Fim de vídeo de verdade (conteúdo, sem anúncio) ainda não atendido. Se a reprodução
+  // automática do YouTube navegar antes de nós (ela pode ser imediata), o ProQueue toca o
+  // próximo da fila mesmo assim, desde que o usuário não tenha clicado nem teclado depois do fim.
+  const FIM_VALIDO_MS = 15000;
+  let fimPendente = null; // { vid, em }
+
+  function atenderFimPendente() {
+    const fim = fimPendente;
+    fimPendente = null;
+    if (!fim || dead || !settings.autoAdvance || !queue.length) return;
+    if (Date.now() - fim.em > FIM_VALIDO_MS || ultimaInteracao > fim.em) return; // o usuário escolheu
+    if (currentVideoId() === fim.vid) return; // não houve navegação: o fluxo normal cuida
+    cancelarAutoplayDoYouTube();
+    advancedFor = currentVideoId(); // não avançar de novo quando este vídeo (o do YouTube) acabar
+    playNext();
+  }
+
   function requestAdvance() {
     if (dead || advanceTimer || !settings.autoAdvance || !queue.length) return;
     const vid = currentVideoId();
     if (!vid || advancedFor === vid) return;
+    const player0 = document.querySelector(SEL.watchPlayer);
+    if (!player0?.classList.contains('ad-showing') && atContentEnd()) fimPendente = { vid, em: Date.now() };
     let waited = 0;
     const check = () => {
       advanceTimer = null;
-      if (currentVideoId() !== vid) return; // navegou para outro vídeo nesse meio tempo
+      if (currentVideoId() !== vid) {
+        atenderFimPendente(); // navegou antes de nós: provavelmente a reprodução automática do YouTube
+        return;
+      }
       const player = document.querySelector(SEL.watchPlayer);
       if (player?.classList.contains('ad-showing')) {
         waited += AD_POLL_MS;
@@ -300,8 +384,12 @@
     const vid = currentVideoId();
     if (!vid || advancedFor === vid || !atContentEnd()) return;
     advancedFor = vid;
+    fimPendente = null; // atendido pelo fluxo normal
     if (settings.advanceDelay > 0) startCountdown(vid, settings.advanceDelay);
-    else playNext();
+    else {
+      cancelarAutoplayDoYouTube(); // o próximo é o da fila, não o escolhido pelo YouTube
+      playNext();
+    }
   }
 
   // ---------- contagem antes de avançar (opção "Contagem antes de avançar") ----------
@@ -583,6 +671,8 @@
     cancelAdvance();
     cancelCountdown();
     unlockNav();
+    conferirNavegacao();
+    atenderFimPendente();
     schedule();
   });
   schedule();

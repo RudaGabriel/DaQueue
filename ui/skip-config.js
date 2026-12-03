@@ -69,6 +69,9 @@
   const DEFAULTS = {
     enabled: true,
     jumpAhead: true,
+    // Com a extensão SponsorBlock instalada, o ProQueue não pula (evita pulos duplicados),
+    // a menos que o usuário escolha "Pular com o ProQueue mesmo assim".
+    coexist: false,
     categories: {
       sponsor: 'auto',
       selfpromo: 'button',
@@ -96,6 +99,7 @@
     return {
       enabled: typeof s.enabled === 'boolean' ? s.enabled : DEFAULTS.enabled,
       jumpAhead: typeof s.jumpAhead === 'boolean' ? s.jumpAhead : DEFAULTS.jumpAhead,
+      coexist: typeof s.coexist === 'boolean' ? s.coexist : DEFAULTS.coexist,
       categories,
     };
   }

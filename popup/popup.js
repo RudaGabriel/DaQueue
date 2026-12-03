@@ -15,6 +15,8 @@
   const { normalizar: normalizarConfig } = window.ProQueueConfig;
   // Aberto numa guia (ex.: para importar), e não no balão da barra de ferramentas.
   const emAba = !!(await chrome.tabs.getCurrent().catch(() => null));
+  // Aberto numa guia inteira: o CSS centraliza o conteúdo num cartão (html.pq-em-aba).
+  document.documentElement.classList.toggle('pq-em-aba', emAba);
   const parametros = new URLSearchParams(location.search);
 
   // ---- tema: acompanha o último tema visto no YouTube; senão, o do sistema ----
@@ -224,9 +226,16 @@
   skipUI.render(window.ProQueueSkip.resolve(settings));
   opcoesUI.render(settings);
 
-  chrome.storage.local.get('stats').then(({ stats }) => skipUI.renderEconomia(stats)).catch(() => {});
+  chrome.storage.local
+    .get(['stats', 'sponsorBlockVistoEm'])
+    .then(({ stats, sponsorBlockVistoEm }) => {
+      skipUI.renderEconomia(stats);
+      skipUI.renderSponsorBlock(sponsorBlockVistoEm);
+    })
+    .catch(() => {});
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'local' && changes.stats) skipUI.renderEconomia(changes.stats.newValue);
+    if (area === 'local' && changes.sponsorBlockVistoEm) skipUI.renderSponsorBlock(changes.sponsorBlockVistoEm.newValue);
     if (area === queueArea && changes.queue) {
       const q = changes.queue.newValue;
       view.setState({ queue: Array.isArray(q) ? q : [] });
@@ -324,19 +333,40 @@
     }
     renderEconomia(null);
 
-    const root = el('div', { class: 'pq-settings' }, [header, economia, body, credit]);
+    // Extensão SponsorBlock detectada no YouTube (content/skip.js grava quando a vê): o
+    // ProQueue não pula para evitar pulos duplicados, a menos que o usuário peça.
+    const SB_RECENTE_MS = 14 * 24 * 3600 * 1000;
+    const coexistInput = el('input', { type: 'checkbox', 'aria-label': t('popup.sbPularMesmoAssim') });
+    coexistInput.addEventListener('change', () => commit({ ...cfg, coexist: coexistInput.checked }));
+    const avisoSb = el('div', { class: 'pq-aviso-sb', role: 'note', hidden: '' }, [
+      el('div', { class: 'pq-aviso-sb-texto', text: t('popup.sbDetectado') }),
+      el('label', { class: 'pq-aviso-sb-opcao' }, [
+        el('span', { text: t('popup.sbPularMesmoAssim') }),
+        el('span', { class: 'pq-toggle' }, [coexistInput, el('span', { class: 'pq-switch' })]),
+      ]),
+    ]);
+    let sbVistoEm = 0;
+    function renderSponsorBlock(vistoEm) {
+      if (vistoEm !== undefined) sbVistoEm = Number.isFinite(vistoEm) ? vistoEm : 0;
+      avisoSb.hidden = !(cfg.coexist || Date.now() - sbVistoEm < SB_RECENTE_MS);
+    }
+
+    const resumo = el('div', { class: 'pq-resumo' }, [economia, avisoSb]);
+    const root = el('div', { class: 'pq-settings' }, [header, resumo, body, credit]);
 
     function render(next) {
       cfg = next;
       master.checked = cfg.enabled;
       jumpInput.checked = cfg.jumpAhead;
+      coexistInput.checked = !!cfg.coexist;
+      renderSponsorBlock();
       body.classList.toggle('pq-disabled', !cfg.enabled);
       for (const { cat, buttons } of rows) {
         for (const b of buttons) b.setAttribute('aria-pressed', String(cfg.categories[cat.id] === b.dataset.mode));
       }
     }
     render(cfg);
-    return { el: root, render, renderEconomia };
+    return { el: root, render, renderEconomia, renderSponsorBlock };
   }
 })().catch((err) => {
   // Nunca deixe o popup em branco: informe o que aconteceu.

@@ -23,6 +23,8 @@
   --pq-bg: #fff;
   --pq-switch-off: #909090;
   --pq-knob: #fff;
+  --pq-scroll: rgba(0, 0, 0, 0.22);
+  --pq-scroll-hover: rgba(0, 0, 0, 0.42);
   /* Destaques tingidos pela miniatura: o JS define matiz e saturação por cartão; o tema define
      o multiplicador de saturação e a luminosidade. Claro = vívido, escuro = suave. */
   --pq-sat-k: 1.5;
@@ -42,6 +44,8 @@ html[dark] .pq-scope {
   --pq-bg: #0f0f0f;
   --pq-switch-off: #717171;
   --pq-knob: #f1f1f1;
+  --pq-scroll: rgba(255, 255, 255, 0.2);
+  --pq-scroll-hover: rgba(255, 255, 255, 0.4);
   --pq-sat-k: 0.5;
   --pq-hover-l: 16%;
   --pq-active-l: 20%;
@@ -105,10 +109,20 @@ html[dark] .pq-scope {
   justify-content: center;
   cursor: pointer;
   flex: none;
+  transition: background-color 0.15s, color 0.15s, transform 0.15s;
 }
 
 .pq-icon-btn:hover {
   background: var(--pq-chip-hover);
+}
+
+.pq-icon-btn:active:not(:disabled) {
+  transform: scale(0.92);
+}
+
+.pq-icon-btn:focus-visible {
+  outline: 2px solid var(--pq-accent);
+  outline-offset: 2px;
 }
 
 .pq-collapse .pq-svg {
@@ -162,7 +176,7 @@ html[dark] .pq-scope {
   border-radius: 50%;
   background: var(--pq-knob);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
-  transition: transform 0.15s, background 0.15s;
+  transition: transform 0.15s, background 0.15s, box-shadow 0.15s;
 }
 
 .pq-toggle input:checked + .pq-switch {
@@ -172,6 +186,10 @@ html[dark] .pq-scope {
 .pq-toggle input:checked + .pq-switch::after {
   transform: translateX(18px);
   background: var(--pq-accent);
+}
+
+.pq-toggle:hover .pq-switch::after {
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4), 0 0 0 6px var(--pq-chip);
 }
 
 .pq-toggle input:focus-visible + .pq-switch {
@@ -220,6 +238,16 @@ html[dark] .pq-scope {
   white-space: nowrap;
   flex: none;
   cursor: pointer;
+  transition: background-color 0.15s, color 0.15s, box-shadow 0.15s, transform 0.15s;
+}
+
+.pq-pill:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.pq-pill:focus-visible {
+  outline: 2px solid var(--pq-accent);
+  outline-offset: 2px;
 }
 
 .pq-pill .pq-svg {
@@ -377,7 +405,6 @@ html[dark] .pq-scope {
   padding: 0 0 8px;
   max-height: 420px;
   overflow-y: auto;
-  scrollbar-width: thin;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -399,6 +426,15 @@ html[dark] .pq-scope {
 
 .pq-item:hover {
   background: var(--pq-chip);
+}
+
+.pq-item:active {
+  background: var(--pq-chip-hover);
+}
+
+.pq-item:focus-visible {
+  outline: 2px solid var(--pq-accent);
+  outline-offset: -2px;
 }
 
 /* Estilo do YouTube: o destaque assume a matiz dominante da miniatura */
@@ -701,4 +737,47 @@ html[dark] .pq-scope {
 
 .pq-empty .pq-pill {
   margin-top: 12px;
+}
+
+/* ---------- Barras de rolagem ----------
+   Estratégia: no Chrome (111 ou mais recente) usamos ::-webkit-scrollbar, que funciona em todas as
+   versões; o Chrome 121+ ignora essas pseudoclasses quando scrollbar-width/scrollbar-color estão
+   definidos, por isso essas duas propriedades ficam SOMENTE no @supports de fallback abaixo
+   (navegadores sem ::-webkit-scrollbar). Tudo prefixado por elementos da extensão: nunca afeta a
+   página do YouTube. Trilho transparente; polegar fino e arredondado, mais forte ao passar o mouse. */
+#proqueue-panel .pq-list::-webkit-scrollbar,
+.pq-pane > .pq-settings::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+  background: transparent;
+}
+
+#proqueue-panel .pq-list::-webkit-scrollbar-track,
+.pq-pane > .pq-settings::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+#proqueue-panel .pq-list::-webkit-scrollbar-thumb,
+.pq-pane > .pq-settings::-webkit-scrollbar-thumb {
+  background: var(--pq-scroll);
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background-clip: padding-box;
+}
+
+#proqueue-panel .pq-list::-webkit-scrollbar-thumb:hover,
+.pq-pane > .pq-settings::-webkit-scrollbar-thumb:hover,
+#proqueue-panel .pq-list::-webkit-scrollbar-thumb:active,
+.pq-pane > .pq-settings::-webkit-scrollbar-thumb:active {
+  background: var(--pq-scroll-hover);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  #proqueue-panel .pq-list,
+  .pq-pane > .pq-settings {
+    scrollbar-width: thin;
+    scrollbar-color: var(--pq-scroll-hover) transparent;
+  }
 }
