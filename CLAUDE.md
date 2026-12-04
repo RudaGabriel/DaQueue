@@ -34,16 +34,27 @@ Antes de entregar qualquer tarefa:
 Não declare sucesso sem ter executado a verificação. A skill `verificar`
 (`.claude/skills/verificar/SKILL.md`) reúne estes passos.
 
-## Agentes
+## Agentes e delegação de tarefas (regra do dono do repositório)
 
-- O modelo mais capaz planeja as tarefas, faz o que exige mais raciocínio
-  (concorrência, arquitetura, bugs difíceis) e revisa todo o trabalho.
-- Tarefas simples e bem definidas (buscas, leituras, edições mecânicas) vão ao agente
-  `executor` (`.claude/agents/executor.md`) com o modelo mais econômico; tarefas
-  moderadas, com o modelo intermediário. Vários executores podem rodar em paralelo,
-  desde que cada um edite arquivos diferentes.
-- A revisão é feita pelo agente `revisor` (`.claude/agents/revisor.md`), somente leitura.
-- O modelo de cada agente é escolhido na chamada, e não gravado nos arquivos do repositório.
+Divisão do trabalho entre os modelos (Claude):
+
+| Tipo de tarefa | Quem faz |
+|---|---|
+| Simples e bem definida: buscas, leituras, levantamentos, edições mecânicas, traduções de comentários | **Haiku**, pelo agente `executor` |
+| Moderada, que pensa um pouco mas não exige muito: implementar algo bem especificado, CSS/visual, testes, documentação, capturas | **Sonnet**, pelo agente `executor` |
+| Exige mais raciocínio: planejamento, arquitetura, concorrência, bugs difíceis, decisões de produto | **o modelo principal** (o da sessão) |
+| Revisão de todo trabalho delegado, antes do commit | **o modelo principal** (ou o agente `revisor`, somente leitura) |
+
+- Na dúvida entre o modelo principal e o Sonnet: se a tarefa não exigir muito raciocínio,
+  vai para o **Sonnet**.
+- O modelo de cada agente é escolhido na chamada (`model: haiku` ou `model: sonnet`).
+- Vários agentes podem rodar em paralelo, desde que **cada um edite arquivos
+  diferentes**; diga a cada um quais arquivos ele pode tocar.
+- O pedido ao agente traz contexto suficiente (arquivos, contrato, o que não pode mudar
+  e como verificar); a resposta dele é conferida pelo modelo principal (diff, lint e
+  testes) antes de entrar num commit.
+- Agentes: `executor` (`.claude/agents/executor.md`) e `revisor`
+  (`.claude/agents/revisor.md`).
 
 ## Regras gerais
 
